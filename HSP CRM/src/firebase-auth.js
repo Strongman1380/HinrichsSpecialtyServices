@@ -18,4 +18,4 @@ const config = useEmulators ? { apiKey: 'demo', authDomain: 'demo-hsst.firebasea
 export const isFirebaseConfigured = Boolean(config.apiKey && config.projectId && config.appId);
 export const app = initializeApp(config);
 export const auth = getAuth(app);
-if (useEmulators) connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+if (useEmulators) connectAuthEmulator(auth, `http://127.0.0.1:${Number(import.meta.env.VITE_AUTH_EMULATOR_PORT || 9099)}`, { disableWarnings: true });

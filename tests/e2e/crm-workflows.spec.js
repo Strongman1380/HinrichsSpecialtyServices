@@ -101,6 +101,62 @@ test('creates an invoice and payment, archives and restores both, and reconciles
   const actions = (await db.collection('activity').where('contactId', '==', contactId).get()).docs.map(doc => doc.data().action);
   expect(actions).toEqual(expect.arrayContaining(['payment.archive', 'payment.restore', 'invoice.archive', 'invoice.restore', 'payment.reverse', 'invoice.reconcile']));
 });
+test('updates invoice status from the list and records payments without opening the invoice editor', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto(crmPath('/invoices'));
+
+  async function createInvoice() {
+    const before = new Set((await db.collection('invoices').get()).docs.map(snapshot => snapshot.id));
+    await page.getByRole('button', { name: 'New invoice', exact: true }).click();
+    await page.getByLabel('CRM client').selectOption(contactId);
+    await page.getByRole('button', { name: /Save|Create invoice/ }).last().click();
+    await expect(page.getByText('Invoice created.', { exact: true })).toBeVisible();
+    return (await db.collection('invoices').get()).docs.find(snapshot => !before.has(snapshot.id));
+  }
+
+  const paidInvoice = await createInvoice();
+  expect(paidInvoice).toBeTruthy();
+  const paidStatus = page.getByRole('combobox', { name: `Status for ${paidInvoice.data().invoiceNumber}` });
+  await paidStatus.selectOption('sent');
+  await expect(paidStatus).toHaveValue('sent');
+  await paidStatus.selectOption('paid');
+  const finalPayment = page.getByRole('dialog', { name: 'Record final payment' });
+  await expect(finalPayment).toBeVisible();
+  await finalPayment.getByRole('button', { name: 'Cancel' }).click();
+  await expect(paidStatus).toHaveValue('sent');
+  expect((await db.collection('payments').where('invoiceId', '==', paidInvoice.id).get()).size).toBe(0);
+  await paidStatus.selectOption('paid');
+  await expect(finalPayment.getByLabel('Amount received')).toHaveValue('150.00');
+  await finalPayment.getByLabel('Method').selectOption('zelle');
+  await finalPayment.getByLabel('Reference or confirmation').fill('Direct invoice dropdown payment');
+  await finalPayment.getByRole('button', { name: 'Record payment' }).click();
+  await expect(finalPayment).toHaveCount(0);
+  await expect(paidStatus).toHaveValue('paid');
+  await expect.poll(async () => (await paidInvoice.ref.get()).data().balanceDue).toBe(0);
+  const linked = await db.collection('payments').where('invoiceId', '==', paidInvoice.id).get();
+  expect(linked.size).toBe(1);
+  expect(linked.docs[0].data()).toMatchObject({ amount: 150, method: 'zelle', status: 'received' });
+
+  const partialInvoice = await createInvoice();
+  expect(partialInvoice).toBeTruthy();
+  const partialStatus = page.getByRole('combobox', { name: `Status for ${partialInvoice.data().invoiceNumber}` });
+  await partialStatus.selectOption('partially_paid');
+  const partialPayment = page.getByRole('dialog', { name: 'Record partial payment' });
+  await partialPayment.getByLabel('Amount received').fill('50');
+  await partialPayment.getByRole('button', { name: 'Record payment' }).click();
+  await expect(partialPayment).toHaveCount(0);
+  await expect(partialStatus).toHaveValue('partially_paid');
+  await expect.poll(async () => (await partialInvoice.ref.get()).data().balanceDue).toBe(100);
+
+  const changedInvoice = await createInvoice();
+  await page.getByRole('combobox', { name: `Status for ${changedInvoice.data().invoiceNumber}` }).selectOption('paid');
+  const stalePayment = page.getByRole('dialog', { name: 'Record final payment' });
+  await changedInvoice.ref.update({ version: admin.firestore.FieldValue.increment(1) });
+  await stalePayment.getByRole('button', { name: 'Record payment' }).click();
+  await expect(stalePayment.getByRole('alert')).toContainText('record changed');
+  expect((await db.collection('payments').where('invoiceId', '==', changedInvoice.id).get()).size).toBe(0);
+});
+
 test('manages anniversary hours, tasks, and persistent drafts', async ({ page }) => {
   await page.goto(crmPath(`/clients/${contactId}`));
   await page.getByLabel('Original service start date').fill('2026-01-31');

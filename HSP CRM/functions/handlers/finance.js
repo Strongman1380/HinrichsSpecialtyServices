@@ -105,6 +105,7 @@ async function execute(db, user, body) {
         const invoiceSnap = await tx.get(invoiceRef);
         if (!invoiceSnap.exists) { if (patch.invoiceId === invoiceId || reconciliations.has(invoiceId)) fail('The linked invoice no longer exists. Unlink or choose another invoice.'); continue; }
         const invoice = invoiceSnap.data();
+        if (patch.invoiceId === invoiceId && data.invoiceExpectedVersion !== undefined) checkVersion(invoice, Number(data.invoiceExpectedVersion));
         const retainedInvoice = old?.invoiceId === invoiceId && retainedClient;
         if (patch.invoiceId === invoiceId && ((invoice.contactId || invoice.clientId) !== patch.contactId || (!retainedInvoice && (invoice.archivedAt || client.data().archivedAt)))) fail('Choose an active invoice belonging to an active client. Existing archived links can be retained or removed.');
         const linked = await tx.get(db.collection('payments').where('invoiceId', '==', invoiceId));

@@ -5,6 +5,7 @@ import { Check, Copy, Edit2, FileText, Loader2, Mail, Plus, Printer, Trash2, X }
 import { auth, db, isFirebaseConfigured } from "../firebase";
 import { apiUrl } from "../api";
 import NotConfigured from "../components/NotConfigured";
+import InvoiceQuickPayment from "../components/InvoiceQuickPayment";
 import { money } from "../payment-utils";
 import { createInvoiceRecord, archiveInvoiceRecord, updateInvoiceRecord } from "../invoice-service";
 import { financialClientId, financialClientOptions, financialRecord } from "../finance-options";
@@ -216,6 +217,7 @@ export default function InvoicesPage() {
   const [recordLimit, setRecordLimit] = useState(100);
   const [filter, setFilter] = useState("all");
   const [editing, setEditing] = useState(null);
+  const [quickPayment, setQuickPayment] = useState(null);
   const [message, setMessage] = useState("");
   const [preparing, setPreparing] = useState("");
   const [deleting, setDeleting] = useState("");
@@ -243,10 +245,26 @@ export default function InvoicesPage() {
   }
 
   async function changeStatus(invoice, status) {
-    setUpdatingStatus(invoice.id);
     setMessage("");
+    if (status === invoice.status) return;
+    if (invoice.archivedAt) {
+      setMessage("Restore this invoice before changing its status or recording a new payment.");
+      return;
+    }
+    if (["paid", "partially_paid"].includes(status)) {
+      if (invoice.accountingVersion === 2 && Number(invoice.balanceDue ?? invoice.total) <= 0) {
+        setMessage("This invoice already has no balance due. Review its payments before making a correction.");
+      } else {
+        setQuickPayment({ invoice, targetStatus: status });
+      }
+      return;
+    }
+    if (Number(invoice.amountPaid || 0) > 0) {
+      setMessage("This invoice has recorded payments. Correct or reverse those payments to change its payment status.");
+      return;
+    }
+    setUpdatingStatus(invoice.id);
     try {
-      if (["paid", "partially_paid"].includes(status)) throw new Error("Record a payment, or edit the invoice with a documented balance correction.");
       await updateInvoiceRecord(invoice.id, { ...invoice, status }, invoice.version || 0);
       setMessage(`Invoice ${invoice.invoiceNumber} status updated.`);
     } catch (error) {
@@ -285,6 +303,7 @@ export default function InvoicesPage() {
       <button onClick={() => prepareEmail(invoice)} disabled={preparing === invoice.id} className="grid min-h-11 min-w-11 place-items-center rounded-lg text-slate-400 hover:bg-blue-50 hover:text-blue-600" aria-label={`Prepare email for ${invoice.invoiceNumber}`} title="Prepare email">{preparing === invoice.id ? <Loader2 size={16} className="animate-spin" /> : <Mail size={16} />}</button>
       <button onClick={() => { if (invoice.accountingVersion !== 2) { setMessage("Reconcile this legacy invoice before copying payment instructions."); return; } navigator.clipboard.writeText(invoiceText(invoice)).then(() => setMessage("Invoice email text copied.")).catch(() => setMessage("Copy failed. Check clipboard access or use Print.")); }} className="grid min-h-11 min-w-11 place-items-center rounded-lg text-slate-400 hover:bg-blue-50 hover:text-blue-600" aria-label={`Copy email text for ${invoice.invoiceNumber}`} title="Copy email text"><Copy size={16} /></button>
       <button onClick={() => printInvoice(invoice)} className="grid min-h-11 min-w-11 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label={`Print ${invoice.invoiceNumber}`} title="Print invoice"><Printer size={16} /></button>
+      {!invoice.archivedAt && (invoice.accountingVersion !== 2 || Number(invoice.balanceDue ?? invoice.total) > 0) && <button onClick={() => setQuickPayment({ invoice, targetStatus: "paid" })} className="min-h-11 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-sm font-semibold text-emerald-700 hover:bg-emerald-100" aria-label={`Record payment for ${invoice.invoiceNumber}`}>{showLabels ? "Payment" : "$"}</button>}
       <button onClick={() => setEditing(invoice)} className="flex min-h-11 items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 text-sm font-semibold text-blue-700 hover:bg-blue-100" aria-label={`Edit ${invoice.invoiceNumber}`}><Edit2 size={16} />{showLabels && <span>Edit</span>}</button>
       <button onClick={() => remove(invoice)} disabled={deleting === invoice.id} className="flex min-h-11 items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:opacity-60" aria-label={`${invoice.archivedAt ? "Restore" : "Archive"} ${invoice.invoiceNumber}`}>{deleting === invoice.id ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}{showLabels && <span>{invoice.archivedAt ? "Restore" : "Archive"}</span>}</button>
     </div>;
@@ -308,6 +327,7 @@ export default function InvoicesPage() {
         </>}
       </section>
       {editing && <InvoiceModal invoice={editing.id ? editing : null} number={nextNumber} contacts={contacts} onClose={() => setEditing(null)} onSaved={setMessage} />}
+      {quickPayment && <InvoiceQuickPayment invoice={quickPayment.invoice} targetStatus={quickPayment.targetStatus} onClose={() => setQuickPayment(null)} onSaved={setMessage} />}
     </div>
   );
 }
