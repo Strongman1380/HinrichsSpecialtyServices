@@ -1,4 +1,4 @@
-const admin = require("firebase-admin");
+const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { applyCors } = require("./cors");
 const { enforceRateLimit } = require("./rate-limit");
 const { rejectOversizedJson } = require("./request-limits");
@@ -23,7 +23,7 @@ module.exports = async (req, res) => {
   const surveyId = String(req.body?.surveyId || "").trim().slice(0, 160);
   if (!surveyId) return res.status(400).json({ error: "Survey ID is required" });
 
-  const firestore = admin.firestore();
+  const firestore = getFirestore();
   let snapshot = await firestore.collection("surveys").where("id", "==", surveyId).limit(1).get();
   let surveyDoc = snapshot.docs[0];
   if (!surveyDoc) {
@@ -52,7 +52,7 @@ module.exports = async (req, res) => {
   const response = await firestore.collection("responses").add({
     surveyId: survey.id || surveyDoc.id,
     surveyTitle: String(survey.title || "Survey").slice(0, 200),
-    submittedAt: admin.firestore.FieldValue.serverTimestamp(),
+    submittedAt: FieldValue.serverTimestamp(),
     data: cleanData,
   });
 

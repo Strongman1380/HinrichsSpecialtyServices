@@ -1,4 +1,4 @@
-const admin = require('firebase-admin');
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const crypto = require('node:crypto');
 const { applyCors } = require('./cors');
 const { enforceRateLimit } = require('./rate-limit');
@@ -25,7 +25,7 @@ module.exports = async (req, res) => {
   if (['contact-form', 'chatbot-follow-up', 'service-request-form'].includes(lead.metadata.source) && !lead.consent.contact) return res.status(400).json({ error: 'Please confirm permission to contact you.' });
   const allowed = await enforceRateLimit(req, 'lead', 8, 60 * 60 * 1000);
   if (!allowed) return res.status(429).json({ error: 'Too many submissions. Please try again later.' });
-  const db = admin.firestore();
+  const db = getFirestore();
   const digest = crypto.createHash('sha256').update(JSON.stringify(lead)).digest('hex');
   const receipt = db.collection('_leadRequests').doc(requestId);
   try {
@@ -36,7 +36,7 @@ module.exports = async (req, res) => {
         return { success: true, id: prior.data().id };
       }
       const contact = db.collection('contacts').doc();
-      const stamp = admin.firestore.FieldValue.serverTimestamp();
+      const stamp = FieldValue.serverTimestamp();
       tx.create(contact, { ...lead, consent: { ...lead.consent, contactAt: lead.consent.contact ? stamp : null, newsletterAt: lead.consent.newsletter ? stamp : null }, status: 'lead', createdAt: stamp, updatedAt: stamp, archivedAt: null, version: 0, newsletter: { status: lead.consent.newsletter ? 'subscribed' : 'not-subscribed', consentAt: lead.consent.newsletter ? stamp : null } });
       tx.create(db.collection('responses').doc(), { surveyTitle: 'Website Lead Inquiry', response: lead, submittedAt: stamp, contactId: contact.id });
       tx.create(receipt, { digest, id: contact.id, createdAt: stamp });

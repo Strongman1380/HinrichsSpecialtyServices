@@ -1,5 +1,5 @@
 const crypto = require("node:crypto");
-const admin = require("firebase-admin");
+const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 
 function getClientIp(req) {
   const forwarded = String(req.headers["x-forwarded-for"] || "")
@@ -14,9 +14,9 @@ async function enforceRateLimit(req, scope, limit, windowMs) {
   const now = Date.now();
   const bucket = Math.floor(now / windowMs);
   const identity = crypto.createHash("sha256").update(getClientIp(req)).digest("hex").slice(0, 24);
-  const ref = admin.firestore().collection("_rateLimits").doc(`${scope}_${identity}_${bucket}`);
+  const ref = getFirestore().collection("_rateLimits").doc(`${scope}_${identity}_${bucket}`);
 
-  return admin.firestore().runTransaction(async (transaction) => {
+  return getFirestore().runTransaction(async (transaction) => {
     const snapshot = await transaction.get(ref);
     const count = snapshot.exists ? Number(snapshot.data().count || 0) : 0;
     if (count >= limit) return false;
@@ -26,7 +26,7 @@ async function enforceRateLimit(req, scope, limit, windowMs) {
       {
         scope,
         count: count + 1,
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
         expiresAt: new Date((bucket + 2) * windowMs),
       },
       { merge: true },

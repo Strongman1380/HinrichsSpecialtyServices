@@ -1,6 +1,20 @@
 import { initAnalytics, trackButtonClick, trackEvent } from "./utils/analytics.js";
+import { PUBLIC_PAGES, SITE_ORIGIN } from "./site-pages.js";
+import cloudflareAnalytics from "./cloudflare-web-analytics.json";
 
 initAnalytics();
+
+const { origin, pathname } = window.location;
+const pageFile = pathname === "/" ? "index.html" : pathname.slice(1).replace(/(?:\.html)?$/i, ".html");
+if (origin === SITE_ORIGIN && PUBLIC_PAGES.some(({ file, indexable }) =>
+  file === pageFile && indexable !== false && file !== "contact.html"
+)) {
+  const analyticsScript = document.createElement("script");
+  analyticsScript.defer = true;
+  analyticsScript.src = cloudflareAnalytics.scriptUrl;
+  analyticsScript.dataset.cfBeacon = JSON.stringify({ token: cloudflareAnalytics.measurementId });
+  document.head.append(analyticsScript);
+}
 
 document.addEventListener("click", (event) => {
   const action = event.target.closest("a, button");

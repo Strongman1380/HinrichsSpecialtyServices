@@ -1,6 +1,6 @@
 const { applyCors } = require("./cors");
 const { verifyAdmin } = require("./auth");
-const admin = require("firebase-admin");
+const { getFirestore } = require("firebase-admin/firestore");
 
 const PAYMENT_METHODS = "Venmo, Cash App, Zelle, check, wire, cash, or another agreed method";
 
@@ -41,7 +41,7 @@ module.exports = async (req, res) => {
 
   const invoiceId = String(req.body?.invoiceId || "").trim();
   if (!/^[\w-]{1,200}$/.test(invoiceId)) return res.status(400).json({ error: "Invoice ID required" });
-  const invoiceSnapshot = await admin.firestore().collection("invoices").doc(invoiceId).get();
+  const invoiceSnapshot = await getFirestore().collection("invoices").doc(invoiceId).get();
   if (!invoiceSnapshot.exists) return res.status(404).json({ error: "Invoice not found" });
   const invoice = { id: invoiceSnapshot.id, ...invoiceSnapshot.data() };
   if (!Array.isArray(invoice.items)) return res.status(400).json({ error: "Invoice items are invalid" });

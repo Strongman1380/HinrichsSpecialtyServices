@@ -1,4 +1,4 @@
-const admin = require('firebase-admin');
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const crypto = require('node:crypto');
 const { verifyAdmin } = require('./auth');
 const { applyCors } = require('./cors');
@@ -27,7 +27,7 @@ async function execute(db, user, body) {
     const old = snapshot.exists ? snapshot.data() : null;
     if (body.id && !old) fail('Record no longer exists.');
     if (old) checkVersion(old, expectedVersion);
-    const stamp = admin.firestore.FieldValue.serverTimestamp();
+    const stamp = FieldValue.serverTimestamp();
     const version = Number(old?.version || 0) + 1;
     let patch = {}, writes = [], invoiceEvents = [];
     const reason = text(data.correctionReason, 1000);
@@ -147,7 +147,7 @@ module.exports = async (req, res) => {
   const auth = await verifyAdmin(req);
   if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
   if (rejectOversizedJson(req, res, 100000)) return;
-  try { return res.json(await execute(admin.firestore(), auth.user, req.body || {})); }
+  try { return res.json(await execute(getFirestore(), auth.user, req.body || {})); }
   catch (error) { console.error('[finance]', error.message); return res.status(error.status || 500).json({ error: error.status ? error.message : 'Financial operation failed. Retry with the same request.' }); }
 };
 module.exports.execute = execute;
