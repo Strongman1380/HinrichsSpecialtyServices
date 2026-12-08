@@ -1,7 +1,9 @@
 import { createRequire } from 'node:module';
 import { beforeAll, afterAll, describe, it, expect } from 'vitest';
 const require = createRequire(import.meta.url);
-const admin = require('../../HSP CRM/functions/node_modules/firebase-admin');
+const requireFunctions = createRequire(require.resolve('../../HSP CRM/functions/package.json'));
+const { initializeApp } = requireFunctions('firebase-admin/app');
+const { getFirestore } = requireFunctions('firebase-admin/firestore');
 const { getSummary, queuePage } = require('../../HSP CRM/functions/handlers/summary');
 let app, db;
 const today = '2026-08-31';
@@ -9,7 +11,7 @@ const archivedAt = new Date('2026-01-01T12:00:00Z');
 beforeAll(async () => {
   if (!/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST || '')) throw new Error('Local Firestore emulator required; production is forbidden.');
   const name = `demo-summary-${crypto.randomUUID().slice(0, 8)}`;
-  app = admin.initializeApp({ projectId: name }, name); db = app.firestore();
+  app = initializeApp({ projectId: name }, name); db = getFirestore(app);
   const rows = [];
   for (let index = 0; index < 140; index++) {
     const id = `a-${String(index).padStart(3, '0')}`;

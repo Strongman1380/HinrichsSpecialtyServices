@@ -1,4 +1,4 @@
-const admin = require('firebase-admin');
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const crypto = require('node:crypto');
 const { applyCors } = require('./cors');
 const { verifyAdmin } = require('./auth');
@@ -22,7 +22,7 @@ async function execute(db, user, body) {
     const snapshot = await tx.get(reference), old = snapshot.data();
     if (body.id && !old) fail('Record not found.');
     if (old && Number(old.version || 0) !== body.expectedVersion) conflict();
-    const stamp = admin.firestore.FieldValue.serverTimestamp();
+    const stamp = FieldValue.serverTimestamp();
     let patch = {};
     if (action === 'archive') {
       if (!old) fail('Record not found.');
@@ -94,7 +94,7 @@ module.exports = async (req, res) => {
   const auth = await verifyAdmin(req);
   if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
   if (rejectOversizedJson(req, res, 100000)) return;
-  try { return res.json(await execute(admin.firestore(), auth.user, req.body || {})); }
+  try { return res.json(await execute(getFirestore(), auth.user, req.body || {})); }
   catch (error) { console.error('[operations]', error.message); return res.status(error.status || 500).json({ error: error.status ? error.message : 'Save failed. Please retry.' }); }
 };
 module.exports.execute = execute;

@@ -1,7 +1,9 @@
 import { createRequire } from 'node:module';
 import { beforeAll, afterAll, describe, it, expect } from 'vitest';
 const require = createRequire(import.meta.url);
-const admin = require('../../HSP CRM/functions/node_modules/firebase-admin');
+const requireFunctions = createRequire(require.resolve('../../HSP CRM/functions/package.json'));
+const { initializeApp } = requireFunctions('firebase-admin/app');
+const { getFirestore } = requireFunctions('firebase-admin/firestore');
 const { execute: finance } = require('../../HSP CRM/functions/handlers/finance');
 const { execute: operations } = require('../../HSP CRM/functions/handlers/operations');
 const { importLegacy } = require('../../scripts/finance-maintenance.cjs');
@@ -12,8 +14,8 @@ const invoiceData = contactId => ({ contactId, clientName: 'Test Client', client
 const paymentData = (contactId, invoiceId, amount) => ({ contactId, invoiceId, amount, paymentDate: '2026-09-07', method: 'check', status: 'received' });
 beforeAll(() => {
   if (!process.env.FIRESTORE_EMULATOR_HOST?.startsWith('127.0.0.1:')) throw new Error('Local emulator required. Never run against production.');
-  const app = admin.initializeApp({ projectId: 'demo-hsst-finance-test' }, 'finance-tests');
-  db = app.firestore();
+  const app = initializeApp({ projectId: 'demo-hsst-finance-test' }, 'finance-tests');
+  db = getFirestore(app);
 });
 afterAll(async () => { await db?.terminate(); });
 describe('real Firestore financial transactions', () => {

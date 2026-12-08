@@ -1,4 +1,4 @@
-const admin = require('firebase-admin');
+const { getFirestore, AggregateField, FieldPath } = require('firebase-admin/firestore');
 const { applyCors } = require('./cors');
 const { verifyAdmin } = require('./auth');
 const { todayChicago, servicePeriod } = require('./operations-model');
@@ -38,7 +38,7 @@ async function queuePage(db, name, { cursor, pageSize = name === 'recentPayments
       after = [token.value, token.id];
     } catch { fail('This queue cursor is invalid or expired. Refresh the dashboard.'); }
   }
-  const ordered = spec.query.orderBy(spec.field, spec.direction).orderBy(admin.firestore.FieldPath.documentId(), spec.direction);
+  const ordered = spec.query.orderBy(spec.field, spec.direction).orderBy(FieldPath.documentId(), spec.direction);
   const matches = [];
   // Storage batches are not visible pages. Scan past ineligible legacy rows too.
   while (matches.length <= pageSize) {
@@ -65,7 +65,7 @@ async function getSummary(db, input = {}, now = new Date()) {
   }
   const [year, monthNumber] = month.split('-').map(Number);
   const nextMonth = `${monthNumber === 12 ? year + 1 : year}-${String(monthNumber === 12 ? 1 : monthNumber + 1).padStart(2, '0')}-01`;
-  const sum = admin.firestore.AggregateField.sum;
+  const sum = AggregateField.sum;
   const received = db.collection('payments').where('status', '==', 'received');
   const [clients, archivedClients, invoices, accounted, flagged, balances, paid, allPaid, queues] = await Promise.all([
     db.collection('contacts').where('status', '==', 'client').count().get(),
@@ -75,7 +75,7 @@ async function getSummary(db, input = {}, now = new Date()) {
     db.collection('invoices').where('accountingVersion', '==', 2).where('reconciliationRequired', '==', true).count().get(),
     db.collection('invoices').aggregate({ amount: sum('balanceDue') }).get(),
     received.where('paymentDate', '>=', `${month}-01`).where('paymentDate', '<', nextMonth).aggregate({ amount: sum('amount') }).get(),
-    received.aggregate({ amount: sum('amount'), count: admin.firestore.AggregateField.count() }).get(),
+    received.aggregate({ amount: sum('amount'), count: AggregateField.count() }).get(),
     Promise.all(queueNames.map(name => queuePage(db, name, {}, today))),
   ]);
   const unreconciled = invoices.data().count - accounted.data().count + flagged.data().count;
@@ -99,7 +99,7 @@ module.exports = async (req, res) => {
   const auth = await verifyAdmin(req);
   if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
   if (rejectOversizedJson(req, res, 5000)) return;
-  try { return res.json(await getSummary(admin.firestore(), req.body || {})); }
+  try { return res.json(await getSummary(getFirestore(), req.body || {})); }
   catch (error) { console.error('[summary]', error.message); return res.status(error.status || 500).json({ error: error.status ? error.message : 'Dashboard could not load. Please retry.' }); }
 };
 module.exports.campaignSendingEnabled = campaignSendingEnabled;

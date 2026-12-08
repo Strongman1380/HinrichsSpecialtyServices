@@ -48,16 +48,15 @@ export default function App() {
   return (
     <BrowserRouter
       basename={import.meta.env.BASE_URL.replace(/\/$/, "") || undefined}
-      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
     >
       <Suspense fallback={<p role="status" className="p-8">Loading workspace…</p>}><Routes>
-        {/* Public survey link — no nav chrome */}
+        {/* Public survey links bypass the admin layout. */}
         <Route path="/s/:surveyId" element={<SurveyPublicPage />} />
 
         {/* Login Page */}
         <Route path="/login" element={!user ? <LoginPage /> : <Navigate to="/" replace />} />
 
-        {/* Protected Admin app — wrapped in sidebar layout */}
+        {/* Protected admin routes share the sidebar layout. */}
         <Route element={user ? <Layout user={user} /> : <Navigate to="/login" replace />}>
           <Route index element={<DashboardPage />} />
           <Route path="/admin" element={<DashboardPage />} />

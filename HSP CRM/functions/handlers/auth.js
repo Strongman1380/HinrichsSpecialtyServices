@@ -1,4 +1,4 @@
-const admin = require("firebase-admin");
+const { getAuth } = require("firebase-admin/auth");
 
 const { email: ADMIN_EMAIL, uid: ADMIN_UID } = require('../data/admin-identity.json');
 
@@ -9,7 +9,7 @@ async function verifyAdmin(req) {
   if (!idToken) return { ok: false, status: 401, error: "Missing admin authorization" };
 
   try {
-    const decoded = await admin.auth().verifyIdToken(idToken);
+    const decoded = await getAuth().verifyIdToken(idToken);
     if (decoded.email !== ADMIN_EMAIL || decoded.email_verified !== true || decoded.uid !== ADMIN_UID) {
       return { ok: false, status: 403, error: "Admin access required" };
     }

@@ -1,4 +1,4 @@
-const admin = require('firebase-admin');
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { applyCors } = require('./cors');
 const { verifyAdmin } = require('./auth');
 const { rejectOversizedJson } = require('./request-limits');
@@ -13,7 +13,7 @@ module.exports = async (req, res) => {
   if (rejectOversizedJson(req, res, 4000)) return;
   if (!campaignSendingEnabled()) return res.status(503).json({ error: 'Campaign sending is disabled. Save a draft instead.' });
   if (!/^[\w-]{1,200}$/.test(req.body?.campaignId || '')) return res.status(400).json({ error: 'Choose a saved campaign.' });
-  const db = admin.firestore(), ref = db.collection('campaigns').doc(req.body.campaignId);
+  const db = getFirestore(), ref = db.collection('campaigns').doc(req.body.campaignId);
   let prepared;
   try {
     prepared = await db.runTransaction(async tx => {
@@ -28,7 +28,7 @@ module.exports = async (req, res) => {
         if (!person || person.archivedAt || person.newsletter?.status !== 'subscribed' || !person.email) throw new Error('A recipient is no longer subscribed. Edit the draft first.');
         if (!recipients.some(p => p.email === person.email)) recipients.push({ email: person.email });
       }
-      tx.update(ref, { status: 'sending', version: Number(campaign.version || 0) + 1, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+      tx.update(ref, { status: 'sending', version: Number(campaign.version || 0) + 1, updatedAt: FieldValue.serverTimestamp() });
       return { campaign, recipients };
     });
   } catch (e) { return res.status(409).json({ error: e.message }); }
@@ -39,8 +39,8 @@ module.exports = async (req, res) => {
     status = response.ok ? 'accepted' : 'failed';
   } catch { /* Outcome may be unknown. Never automatically resend. */ }
   const batch = db.batch();
-  batch.update(ref, { status, updatedAt: admin.firestore.FieldValue.serverTimestamp(), recipientCount: prepared.recipients.length });
-  batch.create(db.collection('activity').doc(), { entity: 'campaigns', entityId: ref.id, actor: auth.user.uid, action: `send.${status}`, createdAt: admin.firestore.FieldValue.serverTimestamp() });
+  batch.update(ref, { status, updatedAt: FieldValue.serverTimestamp(), recipientCount: prepared.recipients.length });
+  batch.create(db.collection('activity').doc(), { entity: 'campaigns', entityId: ref.id, actor: auth.user.uid, action: `send.${status}`, createdAt: FieldValue.serverTimestamp() });
   await batch.commit();
   return res.json({ status });
 };

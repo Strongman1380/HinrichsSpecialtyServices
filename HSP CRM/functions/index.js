@@ -1,8 +1,8 @@
 const { onRequest } = require('firebase-functions/v2/https');
 const { setGlobalOptions } = require('firebase-functions/v2');
-const admin = require('firebase-admin');
+const { initializeApp } = require('firebase-admin/app');
 
-admin.initializeApp();
+initializeApp();
 
 const aiSurveyHandler = require('./handlers/ai-survey');
 const createLeadHandler = require('./handlers/create-lead');
