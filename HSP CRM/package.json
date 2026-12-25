@@ -7,7 +7,7 @@
     "build:hostinger": "vite build --mode hostinger",
     "preview": "vite preview",
     "functions:build": "npm --prefix functions run build",
-    "deploy:firebase": "npm --prefix functions run build && firebase deploy --only functions,firestore:rules,firestore:indexes,hosting --project hsp-crm"
+    "deploy:firebase": "node ../scripts/check-full-release.mjs && npm --prefix functions run build && firebase deploy --only functions,firestore:rules,firestore:indexes,hosting --project hsp-crm"
   },
   "dependencies": {
     "firebase": "^11.0.0",

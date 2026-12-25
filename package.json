@@ -19,7 +19,7 @@
     "deploy:check": "bash scripts/deploy-hostinger.sh --check",
     "deploy:hostinger": "bash scripts/deploy-hostinger.sh --publish",
     "deploy:site": "npm run deploy:hostinger",
-    "deploy:firebase": "npm --prefix \"HSP CRM\" run deploy:firebase",
+    "deploy:firebase": "node scripts/check-full-release.mjs && npm --prefix \"HSP CRM\" run deploy:firebase",
     "deploy:crm": "npm run deploy:firebase && npm run deploy:hostinger",
     "deploy:all": "npm run deploy:firebase && npm run deploy:hostinger"
   },

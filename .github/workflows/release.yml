@@ -1,4 +1,4 @@
-name: Validate and release to Hostinger
+name: Validate; production release held
 on:
   pull_request:
   push:
@@ -46,14 +46,18 @@ jobs:
       - name: Authenticated CRM workflows (isolated emulators only)
         run: npm run test:workflows
       - name: Build the production artifact once
+        if: github.event_name == 'pull_request'
         run: npm run build:hostinger && node scripts/check-release.mjs && node scripts/release-artifact.mjs
       - name: Public, mobile, WebKit, and CRM login acceptance
+        if: github.event_name == 'pull_request'
         env:
           HSST_SKIP_BUILD: 'true'
         run: npx playwright test tests/e2e/portfolio.spec.js tests/e2e/site-upgrade.spec.js tests/e2e/contact-form.spec.js tests/e2e/crm.spec.js tests/e2e/release-responsive.spec.js --project=chromium --project=webkit --project='Mobile Chrome' --project='Mobile Safari' --workers=2 --max-failures=1 --retries=0
       - name: Preserve the exact checked artifact
+        if: github.event_name == 'pull_request'
         run: tar -czf release.tar.gz dist
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
         with:
           name: release-${{ github.sha }}
           path: release.tar.gz
@@ -70,7 +74,8 @@ jobs:
 
   release:
     name: Verified production release
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    # Bootstrap hold: no broad Firebase or FTPS writes until scoped SSH release is proven.
+    if: ${{ false }}
     needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 45

@@ -189,4 +189,9 @@ async function main() {
     throw error;
   } finally { client.close(); }
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch(error => { console.error(error.message); process.exitCode = 1; });
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (process.argv[2] !== '--verify') {
+    console.error('Full-stack release is disabled until scoped target ownership and coordinated recovery are verified.');
+    process.exitCode = 1;
+  } else main().catch(error => { console.error(error.message); process.exitCode = 1; });
+}
