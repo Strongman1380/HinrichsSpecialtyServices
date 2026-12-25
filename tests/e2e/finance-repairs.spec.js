@@ -1,7 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const admin = require('../../HSP CRM/functions/node_modules/firebase-admin');
+const requireFunctions = createRequire(require.resolve('../../HSP CRM/functions/package.json'));
+const { initializeApp } = requireFunctions('firebase-admin/app');
+const { getAuth } = requireFunctions('firebase-admin/auth');
+const { getFirestore, FieldValue } = requireFunctions('firebase-admin/firestore');
 const financeHandler = require('../../HSP CRM/functions/handlers/finance');
 const identity = require('../../HSP CRM/functions/data/admin-identity.json');
 let app, db, invoiceId, paymentId;
@@ -13,8 +16,8 @@ test.beforeAll(async () => {
   test.setTimeout(120_000);
   if (!/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST || '') || !/^127\.0\.0\.1:\d+$/.test(process.env.FIREBASE_AUTH_EMULATOR_HOST || '')) throw new Error('Local emulators required.');
   process.env.ALLOWED_ORIGIN = 'http://127.0.0.1:4187';
-  app = admin.initializeApp({ projectId: 'demo-hsst' }); db = app.firestore();
-  try { await app.auth().createUser({ uid: identity.uid, email: identity.email, emailVerified: true, password }); }
+  app = initializeApp({ projectId: 'demo-hsst' }); db = getFirestore(app);
+  try { await getAuth(app).createUser({ uid: identity.uid, email: identity.email, emailVerified: true, password }); }
   catch (error) { if (error.code !== 'auth/uid-already-exists' && error.code !== 'auth/email-already-exists') throw error; }
   await db.collection('contacts').doc(clientId).set({ firstName: 'Finance', lastName: 'Repair' });
   await db.collection('contacts').doc(`${clientId}-other`).set({ firstName: 'Other', archivedAt: 1 });
@@ -25,7 +28,7 @@ test.beforeAll(async () => {
   const current = (await db.collection('invoices').doc(invoiceId).get()).data();
   await financeHandler.execute(db, user, request('invoice.save', { ...current, correctedAmountPaid: 50, correctionReason: 'Duplicate adjustment under review' }, { id: invoiceId, expectedVersion: current.version }));
   await db.collection('contacts').doc(clientId).update({ archivedAt: 1 });
-  await db.collection('invoices').doc(invoiceId).update({ archivedAt: 1, clientId, contactId: admin.firestore.FieldValue.delete() });
+  await db.collection('invoices').doc(invoiceId).update({ archivedAt: 1, clientId, contactId: FieldValue.delete() });
   // Stored IDs must never redirect a correction to a different document with the same version.
   const sourcePayment = (await db.collection('payments').doc(paymentId).get()).data();
   await db.collection('payments').doc(`${paymentId}-decoy`).set({ ...sourcePayment, invoiceId: '', contactName: 'Decoy Payment' });

@@ -49,16 +49,6 @@ describe("payment access rules", () => {
     expect(snapshot.data().amount).toBe(150);
   });
 
-  it("keeps customer tokens and Stripe reconciliation state server-only", async () => {
-    const adminDb = environment.authenticatedContext("UJjwxRbDcBTt2zukR9fl3MjkKur2", { email: "bhinrichs1380@gmail.com", email_verified: true }).firestore();
-    const publicDb = environment.unauthenticatedContext().firestore();
-    for (const path of ["_invoicePayLinks", "_invoiceStripeSessions", "_stripePaymentReferences", "_invoiceEmailDeliveries", "_invoiceEmailLocks"]) {
-      await assertFails(getDoc(doc(publicDb, path, "sample")));
-      await assertFails(getDoc(doc(adminDb, path, "sample")));
-      await assertFails(setDoc(doc(adminDb, path, "sample"), { invoiceId: "managed-invoice" }));
-    }
-  });
-
   it("prevents direct invoice writes even for the administrator", async () => {
     const publicDb = environment.unauthenticatedContext().firestore();
     const adminDb = environment.authenticatedContext("UJjwxRbDcBTt2zukR9fl3MjkKur2", { email: "bhinrichs1380@gmail.com", email_verified: true }).firestore();

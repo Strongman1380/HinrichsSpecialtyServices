@@ -1,7 +1,9 @@
 import { createRequire } from 'node:module';
 import { beforeAll, afterAll, describe, it, expect } from 'vitest';
 const require = createRequire(import.meta.url);
-const admin = require('../../HSP CRM/functions/node_modules/firebase-admin');
+const requireFunctions = createRequire(require.resolve('../../HSP CRM/functions/package.json'));
+const { initializeApp } = requireFunctions('firebase-admin/app');
+const { getFirestore, FieldValue } = requireFunctions('firebase-admin/firestore');
 const { execute: finance } = require('../../HSP CRM/functions/handlers/finance');
 const { reservationId, planInvoiceNumberBackfill } = require('../../HSP CRM/functions/handlers/finance-numbers');
 let db, app;
@@ -26,8 +28,8 @@ async function adjusted() {
 }
 beforeAll(() => {
   if (!/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST || '')) throw new Error('Local emulator required. Never run against production.');
-  app = admin.initializeApp({ projectId: `demo-finance-repairs-${Date.now()}` }, `finance-repairs-${Date.now()}`);
-  db = app.firestore();
+  app = initializeApp({ projectId: `demo-finance-repairs-${Date.now()}` }, `finance-repairs-${Date.now()}`);
+  db = getFirestore(app);
 });
 afterAll(async () => { await db?.terminate(); await app?.delete(); });
 
@@ -44,7 +46,7 @@ describe('actual finance handler repair regressions', () => {
     const clientId = `legacy-client-${crypto.randomUUID()}`;
     await db.collection('contacts').doc(clientId).set({ firstName: 'Legacy' });
     const invoice = await finance(db, user, request('invoice.save', invoiceData(clientId)));
-    await db.collection('invoices').doc(invoice.id).update({ clientId, contactId: admin.firestore.FieldValue.delete() });
+    await db.collection('invoices').doc(invoice.id).update({ clientId, contactId: FieldValue.delete() });
     const old = await get('invoices', invoice.id);
     await finance(db, user, request('invoice.save', { ...old, contactId: '' }, { id: invoice.id, expectedVersion: old.version }));
     const unlinked = await get('invoices', invoice.id);
@@ -151,7 +153,7 @@ describe('actual finance handler repair regressions', () => {
   it('keeps legacy client identity through invoice and payment archive/restore events', async () => {
     const { clientId, invoice, payment } = await setup();
     for (const [collection, record] of [['invoices', invoice], ['payments', payment]]) {
-      await db.collection(collection).doc(record.id).update({ clientId, contactId: admin.firestore.FieldValue.delete() });
+      await db.collection(collection).doc(record.id).update({ clientId, contactId: FieldValue.delete() });
       const current = await get(collection, record.id);
       const type = collection === 'invoices' ? 'invoice' : 'payment';
       const archived = await finance(db, user, request(`${type}.archive`, { correctionReason: 'Closed file' }, { id: record.id, expectedVersion: current.version }));

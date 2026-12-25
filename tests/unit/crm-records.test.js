@@ -2,8 +2,8 @@ import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 const { subscriptions } = vi.hoisted(() => ({ subscriptions: [] }));
-vi.mock('../../HSP CRM/src/firebase', () => ({ db: {} }));
-vi.mock('../../HSP CRM/src/api', () => ({ adminRequest: vi.fn() }));
+vi.mock('../../HSP CRM/src/firebase.js', () => ({ db: {} }));
+vi.mock('../../HSP CRM/src/api.js', () => ({ adminRequest: vi.fn() }));
 vi.mock('firebase/firestore', () => ({
   collection: (_db, ...path) => ({ path: path.join('/') }),
   documentId: () => '__name__',

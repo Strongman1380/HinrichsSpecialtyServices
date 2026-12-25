@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-vi.mock('../../HSP CRM/src/firebase-auth', () => ({ auth: { currentUser: { uid: 'test-admin', getIdToken: async () => 'local-test-token' } } }));
+vi.mock('../../HSP CRM/src/firebase-auth.js', () => ({ auth: { currentUser: { uid: 'test-admin', getIdToken: async () => 'local-test-token' } } }));
 let request;
 beforeEach(async () => {
   vi.resetModules(); sessionStorage.clear(); vi.mocked(fetch).mockReset();

@@ -1,5 +1,8 @@
 // Local operator tool. Defaults to read-only; never invoked by the public CRM.
-const admin = require('../HSP CRM/functions/node_modules/firebase-admin');
+const { createRequire } = require('node:module');
+const requireFunctions = createRequire(require.resolve('../HSP CRM/functions/package.json'));
+const { initializeApp } = requireFunctions('firebase-admin/app');
+const { FieldValue, getFirestore } = requireFunctions('firebase-admin/firestore');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -31,10 +34,10 @@ async function importLegacy(db, record) {
     const invoice = invoiceRef ? await tx.get(invoiceRef) : null;
     if (invoiceRef && !invoice.exists) throw new Error('Legacy payment has a missing invoice; manual review required.');
     if (invoice?.exists && (invoice.data().contactId || invoice.data().clientId) !== data.contactId) throw new Error('Legacy payment and invoice clients differ; manual review required.');
-    tx.create(reference, { ...data, contactName: record.contactName, legacySourceId: record.sourceId, createdAt: record.data.createdAt || admin.firestore.FieldValue.serverTimestamp(), updatedAt: admin.firestore.FieldValue.serverTimestamp(), archivedAt: null, version: 0 });
+    tx.create(reference, { ...data, contactName: record.contactName, legacySourceId: record.sourceId, createdAt: record.data.createdAt || FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(), archivedAt: null, version: 0 });
     // Do not guess how legacy adjustments overlap imported payments. Freeze balance edits until reviewed.
     if (invoice?.exists) tx.update(invoiceRef, { accountingVersion: 1, reconciliationRequired: true, version: Number(invoice.data().version || 0) + 1 });
-    tx.create(db.collection('activity').doc(), { entity: 'payments', entityId: reference.id, contactId: record.contactId, action: 'legacy.import', actor: 'approved-maintenance', createdAt: admin.firestore.FieldValue.serverTimestamp() });
+    tx.create(db.collection('activity').doc(), { entity: 'payments', entityId: reference.id, contactId: record.contactId, action: 'legacy.import', actor: 'approved-maintenance', createdAt: FieldValue.serverTimestamp() });
     return true;
   });
 }
@@ -88,8 +91,8 @@ async function main(db) {
   if (apply && (migrated.length !== legacy.length || sourceTotal !== migratedTotal)) throw new Error('Reconciliation failed. Keep financial editing closed and review the backup.');
 }
 if (require.main === module) {
-  admin.initializeApp({ projectId });
-  const db = admin.firestore();
+  initializeApp({ projectId });
+  const db = getFirestore();
   main(db).catch(error => { console.error(error.message); process.exitCode = 1; }).finally(() => db.terminate());
 }
 module.exports = { importLegacy, main };

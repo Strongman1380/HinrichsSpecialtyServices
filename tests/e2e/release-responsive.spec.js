@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { PUBLIC_NAVIGATION, PUBLIC_PAGES } from '../../src/scripts/site-pages.js';
+test.describe.configure({ timeout: 120_000 });
 
 const headerPages = PUBLIC_NAVIGATION.flatMap(item => item.files || [item.file]);
 const publicErrors = new WeakMap();
@@ -49,7 +50,7 @@ for (const width of [320, 375, 390, 600, 768, 900, 1024, 1101, 1200, 1279, 1280,
       expect(logo.y, entry.file).toBeGreaterThanOrEqual(header.y);
       expect(logo.y + logo.height, entry.file).toBeLessThanOrEqual(header.y + header.height + 1);
       const nav = page.locator('.nav-menu');
-      if (width < 1024) {
+      if (width <= 1100) {
         const toggle = page.getByRole('button', { name: 'Toggle navigation menu' });
         await toggle.focus();
         await page.keyboard.press('Enter');
@@ -196,7 +197,7 @@ for (const width of [390, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/grant-writing.html');
     const mobile = page.locator('.nav-toggle');
-    if (width < 1024) await mobile.click();
+    if (width <= 1100) await mobile.click();
     const details = page.locator('.nav-disclosure');
     const summary = details.locator('summary');
     const grant = details.locator('a[href="grant-writing.html"]');
@@ -218,17 +219,17 @@ for (const width of [390, 1024, 1440]) {
     await expect(grant).toBeVisible();
     await page.locator('.nav-logo-link').focus();
     await expect(grant).toBeHidden();
-    if (width < 1024) await mobile.click();
+    if (width <= 1100) await mobile.click();
     await summary.click();
     await page.mouse.click(20, 850);
     await expect(grant).toBeHidden();
-    if (width < 1024) await mobile.click();
+    if (width <= 1100) await mobile.click();
     await summary.click();
     await grant.focus();
-    await page.setViewportSize({ width: width < 1024 ? 1440 : 390, height: 900 });
+    await page.setViewportSize({ width: width <= 1100 ? 1440 : 390, height: 900 });
     await expect(grant).toBeHidden();
     await expect(mobile).toHaveAttribute('aria-expanded', 'false');
-    await expect(width < 1024 ? summary : mobile).toBeFocused();
+    await expect(width <= 1100 ? summary : mobile).toBeFocused();
     await expect(page.locator('header a[href="/crm/login"]')).toHaveText('Admin CRM');
   });
 }

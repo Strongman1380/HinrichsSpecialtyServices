@@ -22,11 +22,80 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
       rel="stylesheet"
     />
+
+    <style>
+      .policy-body {
+        max-width: 800px;
+        margin: 0 auto;
+        padding: 4rem 1.5rem;
+        color: var(--text-light, #334155);
+        line-height: 1.8;
+        font-family: var(--font-family), sans-serif;
+      }
+      .policy-body h2 {
+        color: var(--text-green, #132e54);
+        font-size: 1.75rem;
+        margin-top: 2.5rem;
+        margin-bottom: 1rem;
+        font-weight: 700;
+        border-bottom: 2px solid rgba(26, 120, 230, 0.1);
+        padding-bottom: 0.5rem;
+      }
+      .policy-body h3 {
+        color: var(--text-green, #132e54);
+        font-size: 1.25rem;
+        margin-top: 1.5rem;
+        margin-bottom: 0.75rem;
+        font-weight: 600;
+      }
+      .policy-body p {
+        margin-bottom: 1.25rem;
+      }
+      .policy-body ul,
+      .policy-body ol {
+        margin-bottom: 1.5rem;
+        padding-left: 1.5rem;
+      }
+      .policy-body ul {
+        list-style-type: disc;
+      }
+      .policy-body ol {
+        list-style-type: decimal;
+      }
+      .policy-body li {
+        margin-bottom: 0.5rem;
+      }
+      .policy-date {
+        font-size: 0.95rem;
+        color: var(--electric-teal, #1a78e6);
+        font-weight: 600;
+        margin-bottom: 2rem;
+        display: inline-block;
+      }
+      .alert-box {
+        background: #fff9eb;
+        border-left: 4px solid #f59e0b;
+        padding: 1.5rem;
+        margin: 2rem 0;
+        border-radius: 0 8px 8px 0;
+      }
+      .alert-box h4 {
+        color: #92400e;
+        margin-top: 0;
+        margin-bottom: 0.5rem;
+        font-weight: 700;
+      }
+      .alert-box p {
+        margin-bottom: 0;
+        font-size: 0.95rem;
+        color: #92400e;
+      }
+    </style>
   </head>
-  <body class="legal-page">
+  <body>
     <!-- public-header -->
 
-    <main>
+    <main style="margin-top: 4rem">
       <!-- Page Header -->
       <section
         class="page-header"
@@ -39,8 +108,8 @@
       >
         <div class="container">
           <div class="page-header-content">
-            <h1>Data Deletion Policy</h1>
-            <p>
+            <h1 style="font-size: 2.5rem; margin-bottom: 0.5rem; font-weight: 700">Data Deletion Policy</h1>
+            <p style="opacity: 0.9; font-size: 1.1rem; max-width: 600px; margin: 0 auto">
               Our procedures for handling data deletion requests and information retention.
             </p>
           </div>
@@ -64,7 +133,7 @@
             <h2>2. Data We Collect and Store</h2>
             <p>
               As detailed in our
-              <a href="privacy.html"
+              <a href="privacy.html" style="color: var(--electric-teal); text-decoration: none; font-weight: 500"
                 >Privacy Policy</a
               >, we collect and store information through several channels:
             </p>
@@ -140,13 +209,22 @@
             <h2>7. Contact Information</h2>
             <p>If you have questions regarding this policy or the status of a deletion request, please contact us:</p>
 
-            <div class="legal-contact">
+            <div
+              style="
+                background: var(--dark-bg, #f8fafc);
+                padding: 1.5rem;
+                border-radius: 8px;
+                border: 1px solid rgba(26, 120, 230, 0.1);
+                margin-top: 1rem;
+              "
+            >
               <p style="margin-bottom: 0.5rem"><strong>Brandon Hinrichs</strong></p>
               <p style="margin-bottom: 0.5rem">Owner, Hinrichs Specialty Services and Technology</p>
               <p style="margin-bottom: 0">
                 ✉️ Email:
                 <a
                   href="mailto:bhinrichs1380@gmail.com"
+                  style="color: var(--electric-teal); text-decoration: none; font-weight: 500"
                   >bhinrichs1380@gmail.com</a
                 >
               </p>

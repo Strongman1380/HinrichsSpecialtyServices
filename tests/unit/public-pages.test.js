@@ -24,7 +24,7 @@ describe('public page inventory', () => {
       expect(admin?.textContent).toBe('Admin CRM');
       expect(admin?.getAttribute('target')).toBeNull();
       expect([...document.querySelector('.nav-menu').children]).toHaveLength(6);
-      expect([...document.querySelectorAll('.nav-submenu a')].map(a => a.textContent)).toEqual(['Digital Solutions', 'Virtual Assistance', 'Grant Writing', 'Security']);
+expect([...document.querySelectorAll('.nav-submenu a')].map(a => a.textContent)).toEqual(['Digital Solutions', 'Virtual Assistant', 'Grant Writing', 'Security']);
       expect(Boolean(document.querySelector('.nav-disclosure.has-current-page'))).toBe(['digital-solutions.html', 'virtual-assistance.html', 'grant-writing.html', 'security.html'].includes(page.file));
       expect(html).not.toMatch(/<!-- (public-header|public-footer|\w+-links|admin-link) -->/);
       expect(renderPublicPage(html, page.file)).toBe(html);

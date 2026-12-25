@@ -1,0 +1,13 @@
+node_modules/
+/functions/node_modules
+dist/
+.env
+.env.local
+.env*.local
+functions/.env
+functions/.env.*
+!functions/.env.example
+*.log
+.DS_Store
+.vercel
+.env.vercel-check

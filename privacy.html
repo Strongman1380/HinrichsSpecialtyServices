@@ -22,11 +22,56 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
       rel="stylesheet"
     />
+
+    <style>
+      .privacy-body {
+        max-width: 800px;
+        margin: 0 auto;
+        padding: 4rem 1.5rem;
+        color: var(--text-light, #334155);
+        line-height: 1.8;
+        font-family: var(--font-family), sans-serif;
+      }
+      .privacy-body h2 {
+        color: var(--text-green, #132e54);
+        font-size: 1.75rem;
+        margin-top: 2.5rem;
+        margin-bottom: 1rem;
+        font-weight: 700;
+        border-bottom: 2px solid rgba(26, 120, 230, 0.1);
+        padding-bottom: 0.5rem;
+      }
+      .privacy-body h3 {
+        color: var(--text-green, #132e54);
+        font-size: 1.25rem;
+        margin-top: 1.5rem;
+        margin-bottom: 0.75rem;
+        font-weight: 600;
+      }
+      .privacy-body p {
+        margin-bottom: 1.25rem;
+      }
+      .privacy-body ul {
+        margin-bottom: 1.5rem;
+        padding-left: 1.5rem;
+        list-style-type: disc;
+      }
+      .privacy-body li {
+        margin-bottom: 0.5rem;
+      }
+      .privacy-date {
+        font-size: 0.95rem;
+        color: var(--electric-teal, #1a78e6);
+        font-weight: 600;
+        margin-bottom: 2rem;
+        display: inline-block;
+      }
+    </style>
   </head>
-  <body class="legal-page">
+  <body>
     <!-- public-header -->
 
-    <main>
+    <main style="margin-top: 4rem">
       <!-- Page Header -->
       <section
         class="page-header"
@@ -39,8 +84,8 @@
       >
         <div class="container">
           <div class="page-header-content">
-            <h1>Privacy Policy</h1>
-            <p>
+            <h1 style="font-size: 2.5rem; margin-bottom: 0.5rem; font-weight: 700">Privacy Policy</h1>
+            <p style="opacity: 0.9; font-size: 1.1rem; max-width: 600px; margin: 0 auto">
               How we collect, utilize, protect, and store your information.
             </p>
           </div>
@@ -51,13 +96,14 @@
       <section class="privacy-section">
         <div class="container">
           <div class="privacy-body">
-            <span class="privacy-date">Last Updated: May 20, 2026</span>
+            <span class="privacy-date">Last Updated: December 8, 2026</span>
 
             <p>
               At <strong>Hinrichs Specialty Services and Technology (HSST)</strong>, we are committed to protecting the
               privacy and security of our clients, community members, and website visitors. This Privacy Policy details
               how we collect, use, store, and safeguard your information when you interact with our website (<a
                 href="https://www.hinrichsspecialtyservices.com"
+                style="color: var(--electric-teal); text-decoration: none; font-weight: 500"
                 >hinrichsspecialtyservices.com</a
               >) and our consulting or digital services.
             </p>
@@ -75,7 +121,7 @@
                 through our forms, we collect your name, email address, phone number, company/organization name, budget
                 details, timeline, and the contents of your message.
               </li>
-              <li><strong>Service Requests:</strong> Details about the website, social media, virtual assistance, or technology work you ask us to evaluate.</li>
+              <li><strong>Service Requests:</strong> Details about the website, social media, virtual assistant support, or technology work you ask us to evaluate.</li>
               <li><strong>Newsletter Requests:</strong> Your email address when you ask to receive HSST updates.</li>
             </ul>
 
@@ -172,12 +218,20 @@
               information is handled, please contact Brandon Hinrichs directly:
             </p>
 
-            <div class="legal-contact">
+            <div
+              style="
+                background: var(--dark-bg, #f8fafc);
+                padding: 1.5rem;
+                border-radius: 8px;
+                border: 1px solid rgba(26, 120, 230, 0.1);
+                margin-top: 1rem;
+              "
+            >
               <p style="margin-bottom: 0.5rem"><strong>Hinrichs Specialty Services and Technology</strong></p>
               <p style="margin-bottom: 0.5rem">📍 Geneva, Nebraska</p>
               <p style="margin-bottom: 0.5rem">
                 📞 Phone:
-                <a href="tel:+14027592210"
+                <a href="tel:+14027592210" style="color: var(--electric-teal); text-decoration: none; font-weight: 500"
                   >(402) 759-2210</a
                 >
               </p>
@@ -185,6 +239,7 @@
                 ✉️ Email:
                 <a
                   href="mailto:bhinrichs1380@gmail.com"
+                  style="color: var(--electric-teal); text-decoration: none; font-weight: 500"
                   >bhinrichs1380@gmail.com</a
                 >
               </p>

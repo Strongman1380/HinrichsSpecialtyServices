@@ -25,11 +25,11 @@ export function renderPublicPage(html, filename) {
     const page = PUBLIC_PAGES.find(page => page.file === item.file);
     return `<li>${link(page, file, `nav-link${item.file === 'contact.html' ? ' nav-contact' : ''}`)}</li>`;
   });
-  nav.push(`<li>${link(ADMIN_LINK, file, 'nav-link nav-admin')}</li>`);
+  nav.push(`<li>${link(ADMIN_LINK, file, 'nav-link admin-crm-btn')}</li>`);
   let renderedFooter = footer;
   for (const group of ['Services', 'Explore', 'Legal']) {
     const links = PUBLIC_PAGES.filter(page => page.footer === group).map(page => link(page, file));
-    renderedFooter = renderedFooter.replace(`<!-- ${group.toLowerCase()}-links -->`, group === 'Legal' ? links.join(' ') : links.map(item => `<li>${item}</li>`).join('\n'));
+    renderedFooter = renderedFooter.replace(`<!-- ${group.toLowerCase()}-links -->`, group === 'Legal' ? links.join(' | ') : links.map(item => `<li>${item}</li>`).join('\n'));
   }
   renderedFooter = renderedFooter.replace('<!-- admin-link -->', link(ADMIN_LINK, file, 'admin-link'));
   return html.replace('<!-- public-header -->', header.replace('<!-- navigation-links -->', nav.join('\n')))

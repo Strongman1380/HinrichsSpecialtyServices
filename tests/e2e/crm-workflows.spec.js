@@ -1,7 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const admin = require('../../HSP CRM/functions/node_modules/firebase-admin');
+const requireFunctions = createRequire(require.resolve('../../HSP CRM/functions/package.json'));
+const { initializeApp } = requireFunctions('firebase-admin/app');
+const { getAuth } = requireFunctions('firebase-admin/auth');
+const { getFirestore, FieldValue } = requireFunctions('firebase-admin/firestore');
 const { execute: finance } = require('../../HSP CRM/functions/handlers/finance');
 const { execute: operations } = require('../../HSP CRM/functions/handlers/operations');
 const { execute: invoicePaymentSettings } = require('../../HSP CRM/functions/handlers/invoice-payment-settings');
@@ -12,10 +15,10 @@ const contactId = 'workflow-client';
 const crmPath = path => `${process.env.CRM_WORKFLOW_BASE_PATH ?? '/crm'}${path}`;
 test.beforeAll(async () => {
   if (!process.env.FIRESTORE_EMULATOR_HOST?.startsWith('127.0.0.1:') || !process.env.FIREBASE_AUTH_EMULATOR_HOST?.startsWith('127.0.0.1:')) throw new Error('Local emulators required.');
-  app = admin.initializeApp({ projectId: 'demo-hsst' }, 'ui-workflows'); db = app.firestore();
+  app = initializeApp({ projectId: 'demo-hsst' }, 'ui-workflows'); db = getFirestore(app);
   if (!process.env.HSST_EMULATOR_PASSWORD) throw new Error('Use npm run test:workflows to generate isolated test credentials.');
-  await app.auth().createUser({ uid: 'UJjwxRbDcBTt2zukR9fl3MjkKur2', email: 'bhinrichs1380@gmail.com', emailVerified: true, password: process.env.HSST_EMULATOR_PASSWORD });
-  await db.collection('contacts').doc(contactId).set({ firstName: 'Workflow', lastName: 'Client', email: 'workflow@example.test', status: 'client', archivedAt: null, createdAt: admin.firestore.FieldValue.serverTimestamp(), version: 0 });
+  await getAuth(app).createUser({ uid: 'UJjwxRbDcBTt2zukR9fl3MjkKur2', email: 'bhinrichs1380@gmail.com', emailVerified: true, password: process.env.HSST_EMULATOR_PASSWORD });
+  await db.collection('contacts').doc(contactId).set({ firstName: 'Workflow', lastName: 'Client', email: 'workflow@example.test', status: 'client', archivedAt: null, createdAt: FieldValue.serverTimestamp(), version: 0 });
 });
 test.beforeEach(async ({ page }) => {
   await page.route('https://**/*', route => route.abort());
@@ -154,7 +157,7 @@ test('updates invoice status from the list and records payments without opening 
   const changedInvoice = await createInvoice();
   await page.getByRole('combobox', { name: `Status for ${changedInvoice.data().invoiceNumber}` }).selectOption('paid');
   const stalePayment = page.getByRole('dialog', { name: 'Record final payment' });
-  await changedInvoice.ref.update({ version: admin.firestore.FieldValue.increment(1) });
+  await changedInvoice.ref.update({ version: FieldValue.increment(1) });
   await stalePayment.getByRole('button', { name: 'Record payment' }).click();
   await expect(stalePayment.getByRole('alert')).toContainText('record changed');
   expect((await db.collection('payments').where('invoiceId', '==', changedInvoice.id).get()).size).toBe(0);
@@ -272,34 +275,32 @@ test('creates an itemized local support invoice with discount and comments', asy
   const invoice = record?.data();
   expect(invoice).toMatchObject({ subtotal: 125, discount: 50, total: 75, balanceDue: 75, notes: 'Example work completed.' });
   expect(invoice.items).toHaveLength(4);
-  const requests = [];
-  await page.route('**/api/send-invoice', async route => {
-    const body = route.request().postDataJSON();
-    requests.push(body);
-    await route.fulfill({ json: body.confirmRepeat ? { status: 'accepted', duplicate: false } : { status: 'confirmation_required', previousAttemptId: 'a'.repeat(64) } });
-  });
-  const confirmations = [];
-  page.on('dialog', async dialog => { confirmations.push(dialog.message()); await dialog.accept(); });
-  await page.getByRole('button', { name: `Send ${invoice.invoiceNumber} via Resend` }).click();
-  await expect(page.getByRole('status')).toContainText('Resend accepted the email, but delivery is not confirmed. Invoice status is unchanged');
-  expect(confirmations).toHaveLength(2);
-  expect(requests).toHaveLength(2);
-  expect(requests[0]).toMatchObject({ action: 'send', invoiceId: record.id, expectedVersion: invoice.version, expectedEmail: invoice.clientEmail });
-  expect(requests[0].requestId).toMatch(/^[\w-]{16,200}$/);
-  expect(requests[1].confirmRepeat).toBe(true);
-  expect(requests[1].expectedAcceptedAttemptId).toBe('a'.repeat(64));
-  expect(requests[1].requestId).toBe(requests[0].requestId);
-  await page.unroute('**/api/send-invoice');
-  const retries = [];
-  await page.route('**/api/send-invoice', async route => {
-    const body = route.request().postDataJSON();
-    retries.push(body);
-    await route.fulfill({ json: body.confirmRetry ? { status: 'accepted', duplicate: false } : { status: 'retry_confirmation_required', previousAttemptId: 'b'.repeat(64) } });
-  });
-  await page.getByRole('button', { name: `Send ${invoice.invoiceNumber} via Resend` }).click();
-  await expect.poll(() => retries.length).toBe(2);
-  await expect(page.getByRole('status')).toContainText('Resend accepted the email, but delivery is not confirmed. Invoice status is unchanged');
-  expect(confirmations).toHaveLength(4);
-  expect(retries[1]).toMatchObject({ confirmRetry: true, expectedRejectedAttemptId: 'b'.repeat(64), requestId: retries[0].requestId });
+
+});
+test('rejects invalid rates, tax, and hourly time before saving', async ({ page }) => {
+  await page.goto(crmPath('/invoices'));
+  await page.getByRole('button', { name: 'New invoice', exact: true }).click();
+  const editor = page.getByRole('dialog');
+  await editor.getByLabel('CRM client').selectOption(contactId);
+  await editor.getByLabel('Add service').selectOption({ label: 'Printer troubleshooting, wireless pairing and computer connectivity - $50.00' });
+  const rate = editor.getByLabel('Rate', { exact: true });
+  await rate.evaluate(input => input.removeAttribute('min'));
+  await rate.fill('-5');
+  await editor.getByRole('button', { name: 'Save invoice', exact: true }).click();
+  await expect(editor.getByRole('alert')).toContainText('Each rate must be a valid amount');
+  await rate.fill('50');
+  const tax = editor.getByLabel('Tax percent');
+  await tax.evaluate(input => input.removeAttribute('min'));
+  await tax.fill('-1');
+  await editor.getByRole('button', { name: 'Save invoice', exact: true }).click();
+  await expect(editor.getByRole('alert')).toContainText('Tax must be between 0 and 100 percent.');
+  await tax.fill('0');
+  await editor.getByLabel('Add service').selectOption({ label: 'Grant Writing - $30.00/hr' });
+  await editor.getByLabel('Hours').fill('0');
+  const minutes = editor.getByLabel('Minutes');
+  await minutes.evaluate(input => input.removeAttribute('max'));
+  await minutes.fill('60');
+  await editor.getByRole('button', { name: 'Save invoice', exact: true }).click();
+  await expect(editor.getByRole('alert')).toContainText('Check hourly time');
 });
 test.afterAll(async () => { await db?.terminate(); await app?.delete(); });

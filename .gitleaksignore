@@ -1,0 +1,4 @@
+# Public Firebase web configuration, not an administrator credential.
+HSP CRM/src/firebase-public-config.json:gcp-api-key:2
+# Firestore rule compares public administrator identifiers, not an API key.
+HSP CRM/firestore.rules:generic-api-key:8

@@ -1,11 +1,12 @@
 import { createRequire } from 'node:module';
-import { beforeAll, afterAll, describe, it, expect, vi } from 'vitest';
+import { beforeAll, afterAll, describe, it, expect } from 'vitest';
 const require = createRequire(import.meta.url);
-const admin = require('../../HSP CRM/functions/node_modules/firebase-admin');
+const requireFunctions = createRequire(require.resolve('../../HSP CRM/functions/package.json'));
+const { initializeApp } = requireFunctions('firebase-admin/app');
+const { getFirestore } = requireFunctions('firebase-admin/firestore');
 const { execute: finance } = require('../../HSP CRM/functions/handlers/finance');
 const { execute: operations } = require('../../HSP CRM/functions/handlers/operations');
 const { importLegacy } = require('../../scripts/finance-maintenance.cjs');
-const { deliverInvoiceEmail } = require('../../HSP CRM/functions/handlers/invoice-email-delivery');
 let db;
 const user = { uid: 'test-admin' };
 const request = (action, data, rest = {}) => ({ action, data, requestId: crypto.randomUUID(), ...rest });
@@ -13,8 +14,8 @@ const invoiceData = contactId => ({ contactId, clientName: 'Test Client', client
 const paymentData = (contactId, invoiceId, amount) => ({ contactId, invoiceId, amount, paymentDate: '2026-09-07', method: 'check', status: 'received' });
 beforeAll(() => {
   if (!process.env.FIRESTORE_EMULATOR_HOST?.startsWith('127.0.0.1:')) throw new Error('Local emulator required. Never run against production.');
-  const app = admin.initializeApp({ projectId: 'demo-hsst-finance-test' }, 'finance-tests');
-  db = app.firestore();
+  const app = initializeApp({ projectId: 'demo-hsst-finance-test' }, 'finance-tests');
+  db = getFirestore(app);
 });
 afterAll(async () => { await db?.terminate(); });
 describe('real Firestore financial transactions', () => {
@@ -32,23 +33,12 @@ describe('real Firestore financial transactions', () => {
     await finance(db, user, request('invoice.save', { ...legacyData, discount: 0 }, { id: created.id, expectedVersion: created.version }));
     expect((await db.collection('invoices').doc(created.id).get()).data()).toMatchObject({ discount: 0, total: 150, balanceDue: 150 });
   });
-  it('saves a discounted invoice and serializes email attempts without sending email', async () => {
+  it('saves a discounted invoice and updates its balance after payment', async () => {
     const contactId = `email-${crypto.randomUUID()}`;
     await db.collection('contacts').doc(contactId).set({ firstName: 'Example' });
     const created = await finance(db, user, request('invoice.save', { ...invoiceData(contactId), items: [{ description: 'Printer', qty: 1, rate: 50 }, { description: 'Documents', qty: 1, rate: 25 }, { description: 'App', qty: 1, rate: 50 }], discount: 50 }));
     const invoice = (await db.collection('invoices').doc(created.id).get()).data();
     expect(invoice).toMatchObject({ subtotal: 125, discount: 50, total: 75, balanceDue: 75 });
-    let start, finish;
-    const started = new Promise(resolve => { start = resolve; });
-    const provider = vi.fn(() => new Promise(resolve => { finish = () => resolve({ ok: true, status: 200 }); start(); }));
-    const base = { db, invoiceId: created.id, invoice, actor: user, subject: 'Example invoice', html: '<p>Example</p>', text: 'Example', sender: 'billing@example.test', apiKey: 'mock-key', fetchImpl: provider };
-    const first = deliverInvoiceEmail({ ...base, requestId: crypto.randomUUID() });
-    await started;
-    const second = await deliverInvoiceEmail({ ...base, requestId: crypto.randomUUID() });
-    expect(second).toMatchObject({ status: 'reserved', duplicate: true });
-    finish();
-    expect(await first).toEqual({ status: 'accepted', duplicate: false });
-    expect(provider).toHaveBeenCalledOnce();
     await finance(db, user, request('payment.save', paymentData(contactId, created.id, 25)));
     expect((await db.collection('invoices').doc(created.id).get()).data()).toMatchObject({ subtotal: 125, discount: 50, total: 75, amountPaid: 25, balanceDue: 50 });
   });

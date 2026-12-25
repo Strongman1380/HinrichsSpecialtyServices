@@ -34,6 +34,7 @@
     const disclosure = header?.querySelector('.nav-disclosure');
     const summary = disclosure?.querySelector('summary');
     if (!toggle || !menu) return;
+toggle.setAttribute('aria-label', 'Toggle navigation menu');
 
     const closeServices = () => { if (disclosure) disclosure.open = false; };
     const setOpen = (open) => {
@@ -64,7 +65,7 @@
     };
     document.addEventListener('click', dismiss);
     document.addEventListener('focusin', dismiss);
-    window.matchMedia('(max-width: 1023px)').addEventListener('change', event => {
+window.matchMedia('(max-width: 1100px)').addEventListener('change', event => {
       const focused = document.activeElement;
       const restoreFocus = menu.classList.contains('active') || disclosure?.open || menu.contains(focused) || focused === toggle;
       setOpen(false);

@@ -2404,7 +2404,7 @@ body { line-height: 1.65; }
 .nav-toggle.active span:nth-child(2) { opacity: 0; }
 .nav-toggle.active span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
 @media (max-width: 1279px) { .header .nav-logo-tagline { display: none; } }
-@media (max-width: 1023px) {
+@media (max-width: 1100px) {
   html { scroll-padding-top: 80px; }
   .header .nav-container { height: 64px; min-height: 64px; }
   .header .nav-logo-link { grid-template-columns: 44px minmax(0, 1fr); grid-template-rows: auto; }
