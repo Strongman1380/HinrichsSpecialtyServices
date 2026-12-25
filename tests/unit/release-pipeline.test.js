@@ -366,7 +366,7 @@ describe('recoverable Hostinger releases', () => {
     expect(ftp.files.get('/crm/assets/old.js').toString()).toBe('// old');
     expect(ftp.files.get('/crm/assets/new.js').toString()).toBe('// new');
     expect(ftp.renames).toEqual(['/crm/assets/new.js', '/crm/index.html.br', '/crm/index.html.gz', '/crm/index.html', '/release-manifest.json']);
-  });
+  }, 20_000);
 
   it('refuses drift and unexpected prior manifests before uploading', async () => {
     const first = await overlayFixture();

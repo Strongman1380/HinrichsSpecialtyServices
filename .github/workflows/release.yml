@@ -1,4 +1,4 @@
-name: Validate and release to Hostinger
+name: Validate; production release held
 on:
   pull_request:
   push:
@@ -70,7 +70,8 @@ jobs:
 
   release:
     name: Verified production release
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    # Bootstrap hold: no broad Firebase or FTPS writes until scoped SSH release is proven.
+    if: ${{ false }}
     needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 45

@@ -64,14 +64,14 @@
     "vite": "^6.4.4",
     "vite-plugin-compression": "^0.5.1",
     "vite-plugin-html": "^3.2.1",
-    "vitest": "^5.1.2",
     "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2",
     "workbox-precaching": "^7.4.1",
     "workbox-routing": "^7.4.1",
     "workbox-strategies": "^7.4.1"
   },
   "engines": {
-    "node": "^22.19.0 || ^24.0.0 || >=26.0.0"
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
   },
   "overrides": {
     "@firebase/firestore": {

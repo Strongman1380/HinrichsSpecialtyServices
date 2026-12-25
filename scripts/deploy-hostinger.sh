@@ -4,6 +4,10 @@ hsst_repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$hsst_repo_dir"
 hsst_mode="${1:---check}"
 case "$hsst_mode" in
+  --check|--verify) ;;
+  *) node scripts/check-full-release.mjs ;;
+esac
+case "$hsst_mode" in
   --check|--publish)
     if [[ "${VITE_USE_EMULATORS:-false}" == true ]]; then echo 'Refusing an emulator production build.' >&2; exit 1; fi
     npm run build:hostinger
