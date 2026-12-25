@@ -2,11 +2,11 @@ export default {
   plugins: {
     autoprefixer: {},
     cssnano: {
-      preset: ['default', {
+      options: {
         discardComments: {
           removeAll: true
         }
-      }]
+      }
     }
   }
 }
