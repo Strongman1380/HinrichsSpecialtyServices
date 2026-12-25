@@ -5,14 +5,23 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:full": "vercel dev",
     "build": "vite build",
+    "build:hostinger": "npm run build && npm --prefix \"HSP CRM\" run build:hostinger",
     "preview": "vite preview",
-    "test": "vitest",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:rules": "firebase emulators:exec --project hsp-crm --only firestore \"$(command -v node) ./node_modules/vitest/vitest.mjs run --config vitest.rules.config.js\"",
     "test:e2e": "playwright test",
-    "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
+    "test:workflows": "node scripts/test-workflows.mjs",
+    "lint": "eslint .",
     "format": "prettier --write \"**/*.{js,jsx,ts,tsx,css,md,json}\"",
-    "optimize-images": "node scripts/optimize-images.js"
+    "optimize-images": "node scripts/optimize-images.js",
+    "deploy:check": "bash scripts/deploy-hostinger.sh --check",
+    "deploy:hostinger": "bash scripts/deploy-hostinger.sh --publish",
+    "deploy:site": "npm run deploy:hostinger",
+    "deploy:firebase": "node \"HSP CRM/scripts/check-backend-release.mjs\" && npm --prefix \"HSP CRM\" run deploy:firebase",
+    "deploy:crm": "node scripts/check-full-release.mjs && npm run deploy:firebase && npm run deploy:hostinger",
+    "deploy:all": "node scripts/check-full-release.mjs && npm run deploy:firebase && npm run deploy:hostinger"
   },
   "dependencies": {
     "@formkit/auto-animate": "^0.9.0",
@@ -27,37 +36,58 @@
     "motion": "^12.38.0",
     "react-loading-skeleton": "^3.5.0",
     "react-parallax-tilt": "^1.7.323",
-    "stripe": "^14.11.0",
     "tailwind-merge": "^3.5.0",
     "tailwindcss-animate": "^1.0.7",
     "use-scramble": "^2.2.15"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
     "@playwright/test": "^1.40.1",
-    "@vitejs/plugin-legacy": "^5.3.0",
+    "@vitejs/plugin-legacy": "^6.1.1",
     "@vitejs/plugin-react": "^4.7.0",
     "autoprefixer": "^10.4.27",
-    "cssnano": "^6.0.3",
-    "eslint": "^8.56.0",
+    "basic-ftp": "6.2.4",
+    "cssnano": "^10.2.0",
+    "eslint": "^9.39.5",
     "firebase": "^11.10.0",
+    "firebase-tools": "15.38.1",
+    "jsdom": "^31.3.0",
+    "lighthouse": "13.7.0",
     "lucide-react": "^0.469.0",
     "postcss": "^8.4.33",
     "prettier": "^3.1.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.30.3",
-    "sharp": "^0.33.2",
+    "react-router-dom": "^7.18.7",
+    "sharp": "^0.35.5",
     "tailwindcss": "^3.4.19",
-    "vite": "^5.0.11",
+    "vite": "^6.4.4",
     "vite-plugin-compression": "^0.5.1",
     "vite-plugin-html": "^3.2.1",
-    "vite-plugin-pwa": "^0.17.4",
-    "vitest": "^1.1.3",
-    "workbox-precaching": "^7.0.0",
-    "workbox-routing": "^7.0.0",
-    "workbox-strategies": "^7.0.0"
+    "vitest": "^5.1.2",
+    "vite-plugin-pwa": "^2.0.0",
+    "workbox-precaching": "^7.4.1",
+    "workbox-routing": "^7.4.1",
+    "workbox-strategies": "^7.4.1"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": "^22.19.0 || ^24.0.0 || >=26.0.0"
+  },
+  "overrides": {
+    "@firebase/firestore": {
+      "@grpc/grpc-js": "1.14.7"
+    },
+    "glob": "14.0.6",
+    "tar": "8.1.3",
+    "@google-cloud/pubsub": {
+      "@opentelemetry/core": "2.8.0"
+    },
+    "gaxios": {
+      "uuid": "11.1.1"
+    },
+    "node-html-parser": "^9.0.22",
+    "hono": "4.13.26",
+    "css-what": "^8.1.0",
+    "domutils": "^4.1.2"
   }
 }

@@ -1,5 +1,5 @@
 // Firebase Configuration for HSST Website
-// Initialize Firebase once and export for use throughout the app
+
 
 const firebaseConfig = {
     apiKey: window.HSST_ENV?.FIREBASE_API_KEY || "",
@@ -11,21 +11,32 @@ const firebaseConfig = {
     measurementId: window.HSST_ENV?.FIREBASE_MEASUREMENT_ID || ""
 };
 
-// Initialize Firebase
+
 let app = null;
 let db = null;
 let auth = null;
 
 function initializeFirebase() {
     try {
+        if (db) {
+            return true;
+        }
+
         // Check if Firebase is loaded
         if (typeof firebase === 'undefined') {
             console.error('Firebase SDK not loaded. Add the Firebase CDN script to your HTML.');
             return false;
         }
 
-        // Initialize Firebase app
-        app = firebase.initializeApp(firebaseConfig);
+        if (!firebaseConfig.apiKey || !firebaseConfig.projectId || !firebaseConfig.appId) {
+            console.error('Firebase configuration is incomplete. Check VITE_FIREBASE_* environment variables.');
+            return false;
+        }
+
+
+        app = firebase.apps && firebase.apps.length
+            ? firebase.app()
+            : firebase.initializeApp(firebaseConfig);
         db = firebase.firestore();
         auth = (typeof firebase.auth === 'function') ? firebase.auth() : null;
 

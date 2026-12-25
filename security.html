@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Security &amp; Workspace Management | Hinrichs Specialty Services and Technology</title>
+    <meta
+      name="description"
+      content="Practical network security, Microsoft 365 and Google Workspace management, account protection, backups, and security consultation. Costs are agreed before work begins."
+    />
+    <link rel="canonical" href="https://www.hinrichsspecialtyservices.com/security.html" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="css/styles.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      .security-page { background: var(--background); color: #f0f4ff; }
+      .security-wrap { width: min(var(--container-max), calc(100% - 2 * var(--gutter))); margin: 0 auto; }
+      .security-hero {
+        display: grid;
+        align-items: center;
+        min-height: auto;
+        padding: calc(72px + var(--section-space)) 0 var(--section-space);
+        background: radial-gradient(circle at 85% 15%, rgba(96, 165, 250, 0.2), transparent 38%),
+          linear-gradient(135deg, #132e54, #071323 72%);
+      }
+      .security-copy > * { max-width: 760px; }
+      .security-kicker {
+        margin: 0 0 1.25rem;
+        color: #f58220;
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+      .security-hero h1 {
+        margin: 0 0 1.5rem;
+        font-size: var(--text-title);
+        line-height: 1.12;
+        letter-spacing: -0.03em;
+      }
+      .security-lead { max-width: 720px; color: #dbeafe; font-size: clamp(1.08rem, 2vw, 1.35rem); line-height: 1.7; }
+      .security-actions { display: flex; flex-wrap: wrap; gap: 0.85rem; margin-top: 2rem; }
+      .security-section { padding: var(--section-space) 0; }
+      .security-section h2 { margin: 0 0 1.5rem; font-size: var(--text-section); }
+      .security-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+      .security-card { padding: 2rem; border: 1px solid rgba(96, 165, 250, 0.25); border-radius: 1.25rem; background: rgba(19, 46, 84, 0.6); }
+      .security-card h3 { margin: 0 0 0.7rem; font-size: 1.15rem; }
+      .security-card p, .security-note { margin: 0; color: #cbd5e1; line-height: 1.7; }
+      .security-cta { background: #132e54; }
+
+      .security-cta p { color: #dbeafe; line-height: 1.7; }
+      @media (max-width: 800px) {
+        .security-hero { min-height: auto; padding: calc(72px + var(--section-space)) 0 var(--section-space); }
+        .security-grid { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body class="security-page">
+    <!-- public-header -->
+    <main>
+      <section class="security-hero" aria-labelledby="security-title">
+        <div class="security-wrap security-copy">
+          <p class="security-kicker">Practical protection for your business</p>
+          <h1 id="security-title">Security &amp; Workspace Management</h1>
+          <p class="security-lead">Protect your network, accounts, devices, and business systems with practical security support. We help you strengthen your setup, manage Microsoft 365 and Google Workspace, and make informed security decisions.</p>
+          <div class="security-actions">
+            <a href="contact.html?service=security-management" class="btn btn-primary">Discuss Your Security Needs</a>
+            <a href="#how-we-help" class="btn btn-outline">How We Help</a>
+          </div>
+        </div>
+      </section>
+      <section class="security-section" id="how-we-help" aria-labelledby="security-help-title">
+        <div class="security-wrap">
+          <h2 id="security-help-title">Security support across your systems.</h2>
+          <div class="security-grid">
+            <article class="security-card"><h3>Network security</h3><p>Wi-Fi, routers, firewalls, VPNs, and secure remote access.</p></article>
+            <article class="security-card"><h3>Workspace management</h3><p>Microsoft 365 and Google Workspace administration, user onboarding and offboarding, permissions, and email settings.</p></article>
+            <article class="security-card"><h3>Account and email security</h3><p>Multifactor authentication, access reviews, password practices, and phishing protection.</p></article>
+            <article class="security-card"><h3>Device and cloud security</h3><p>Updates, endpoint protection, encryption, device policies, and cloud configuration reviews.</p></article>
+            <article class="security-card"><h3>Website and data protection</h3><p>Website security reviews, backups, recovery planning, and secure information handling.</p></article>
+            <article class="security-card"><h3>Consultation and staff guidance</h3><p>Security assessments, prioritized improvement plans, policies, and employee awareness.</p></article>
+          </div>
+        </div>
+      </section>
+      <section class="security-section security-cta" aria-labelledby="security-contact-title">
+        <div class="security-wrap security-copy">
+          <h2 id="security-contact-title">Start with a conversation.</h2>
+          <p>Tell us about your systems, concerns, and goals through our contact form. We will help you identify practical next steps.</p>
+          <p>Scope and costs will be discussed and agreed upon before any security assessment, setup, or management work begins.</p>
+          <div class="security-actions">
+            <a href="contact.html?service=security-management" class="btn btn-primary">Discuss Your Security Needs</a>
+          </div>
+        </div>
+      </section>
+    </main>
+    <!-- public-footer -->
+    <script src="js/database.js"></script>
+    <script src="js/toast.js"></script>
+    <script src="js/validation.js"></script>
+    <script src="js/main-public.js"></script>
+    <script type="module" src="js/chatbot.js"></script>
+  </body>
+</html>
