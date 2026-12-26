@@ -7,6 +7,7 @@ const { getAuth } = requireFunctions('firebase-admin/auth');
 const { getFirestore, FieldValue } = requireFunctions('firebase-admin/firestore');
 const { execute: finance } = require('../../HSP CRM/functions/handlers/finance');
 const { execute: operations } = require('../../HSP CRM/functions/handlers/operations');
+const { execute: invoicePaymentSettings } = require('../../HSP CRM/functions/handlers/invoice-payment-settings');
 test.describe.configure({ mode: 'serial' });
 test.skip(process.env.VITE_USE_EMULATORS !== 'true', 'Run test:workflows with local Firebase emulators.');
 let db, app;
@@ -39,6 +40,7 @@ test('creates an invoice and payment, archives and restores both, and reconciles
   await page.goto(crmPath('/invoices'));
   await page.getByRole('button', { name: 'New invoice', exact: true }).click();
   await page.getByLabel('CRM client').selectOption(contactId);
+  await page.getByLabel('Add service').selectOption({ label: 'Website Care/Build - $150.00' });
   await page.getByRole('button', { name: /Save|Create invoice/ }).last().click();
   await expect(page.getByText('Invoice created.', { exact: true })).toBeVisible();
   const invoice = (await db.collection('invoices').where('contactId', '==', contactId).get()).docs[0];
@@ -112,6 +114,7 @@ test('updates invoice status from the list and records payments without opening 
     const before = new Set((await db.collection('invoices').get()).docs.map(snapshot => snapshot.id));
     await page.getByRole('button', { name: 'New invoice', exact: true }).click();
     await page.getByLabel('CRM client').selectOption(contactId);
+    await page.getByLabel('Add service').selectOption({ label: 'Website Care/Build - $150.00' });
     await page.getByRole('button', { name: /Save|Create invoice/ }).last().click();
     await expect(page.getByText('Invoice created.', { exact: true })).toBeVisible();
     return (await db.collection('invoices').get()).docs.find(snapshot => !before.has(snapshot.id));
@@ -200,5 +203,104 @@ test('supports mobile keyboard navigation, dialog dismissal, and logout', async 
   await page.getByRole('button', { name: 'Open navigation', exact: true }).click();
   await drawer.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('button', { name: 'Access Dashboard' })).toBeVisible();
+});
+
+test('previews verified invoice payment methods and reloads saved settings', async ({ page }) => {
+  await page.route('**/api/invoice-payment-settings', async route => {
+    try {
+      const result = await invoicePaymentSettings(db, { uid: app.name }, route.request().postDataJSON(), 'https://billing.example.test');
+      await route.fulfill({ json: result });
+    } catch (error) {
+      await route.fulfill({ status: error.status || 500, json: { error: error.message } });
+    }
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(crmPath('/settings'));
+  await expect(page.getByRole('heading', { name: 'Payment Methods' })).toBeVisible();
+  await page.locator('summary').filter({ hasText: 'Pay online' }).click();
+  const stripe = page.locator('details').filter({ hasText: 'Pay online' });
+  await stripe.getByLabel('Enabled', { exact: true }).check();
+  await page.getByRole('button', { name: 'Preview invoice payment section' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Verify Pay online before showing it on invoices.');
+  await stripe.getByLabel('I verified these business payment details').check();
+
+  await page.locator('summary').filter({ hasText: 'Venmo' }).click();
+  const venmo = page.locator('details').filter({ hasText: 'Venmo' });
+  await venmo.getByLabel('Enabled', { exact: true }).check();
+  await venmo.getByLabel('Customer-facing handle').fill('@ExampleBusiness');
+  await venmo.getByLabel('Official payment URL').fill('https://venmo.com/u/ExampleBusiness');
+  await venmo.getByLabel('Generate QR from payment URL').check();
+  await venmo.getByLabel('I verified these business payment details').check();
+
+  await page.getByRole('button', { name: 'Preview invoice payment section' }).click();
+  const preview = page.getByRole('region', { name: 'Invoice payment preview' });
+  await expect(preview.getByRole('listitem')).toHaveCount(2);
+  await expect(preview.getByRole('listitem').first()).toContainText('Pay online');
+  await expect(preview.getByRole('img', { name: 'Venmo QR' })).toBeVisible();
+  await page.getByRole('button', { name: 'Save payment methods' }).click();
+  await expect(page.getByText('Payment methods saved.')).toBeVisible();
+  await page.reload();
+  await page.locator('summary').filter({ hasText: 'Venmo' }).click();
+  await expect(venmo.getByLabel('Customer-facing handle')).toHaveValue('@ExampleBusiness');
+  await expect(venmo.getByLabel('I verified these business payment details')).toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+test('creates an itemized local support invoice with discount and comments', async ({ page }) => {
+  await page.goto(crmPath('/invoices'));
+  await page.getByRole('button', { name: 'New invoice', exact: true }).click();
+  const editor = page.getByRole('dialog');
+  await editor.getByLabel('CRM client').selectOption(contactId);
+  const services = editor.getByLabel('Add service');
+  await services.selectOption({ label: 'Printer troubleshooting, wireless pairing and computer connectivity - $50.00' });
+  await services.selectOption({ label: 'Document troubleshooting and submission assistance - $25.00' });
+  await services.selectOption({ label: 'Mobile app setup, photo uploads and instruction - $50.00' });
+  await editor.getByLabel('Rate', { exact: true }).first().fill('45');
+  await expect(editor).toContainText('$120.00');
+  await editor.getByLabel('Rate', { exact: true }).first().fill('50');
+  await editor.getByRole('button', { name: 'Add custom item' }).click();
+  await editor.getByLabel('Description', { exact: true }).last().fill('Custom support');
+  await editor.getByLabel('Rate', { exact: true }).last().fill('0');
+  await editor.getByLabel('Courtesy discount ($)').fill('126');
+  await editor.getByRole('button', { name: 'Save invoice', exact: true }).click();
+  await expect(editor.getByRole('alert')).toContainText('Discount cannot exceed subtotal.');
+  await editor.getByLabel('Courtesy discount ($)').fill('50');
+  await editor.getByLabel('Comments, notes and terms').fill('Example work completed.');
+  await expect(editor).toContainText('$125.00');
+  await expect(editor).toContainText('$75.00');
+  await editor.screenshot({ path: '/tmp/hsst-invoice-editor-review.png' });
+  await editor.getByRole('button', { name: 'Save invoice', exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  const records = await db.collection('invoices').where('contactId', '==', contactId).get();
+  const record = records.docs.find(doc => doc.data().notes === 'Example work completed.');
+  const invoice = record?.data();
+  expect(invoice).toMatchObject({ subtotal: 125, discount: 50, total: 75, balanceDue: 75, notes: 'Example work completed.' });
+  expect(invoice.items).toHaveLength(4);
+
+});
+test('rejects invalid rates, tax, and hourly time before saving', async ({ page }) => {
+  await page.goto(crmPath('/invoices'));
+  await page.getByRole('button', { name: 'New invoice', exact: true }).click();
+  const editor = page.getByRole('dialog');
+  await editor.getByLabel('CRM client').selectOption(contactId);
+  await editor.getByLabel('Add service').selectOption({ label: 'Printer troubleshooting, wireless pairing and computer connectivity - $50.00' });
+  const rate = editor.getByLabel('Rate', { exact: true });
+  await rate.evaluate(input => input.removeAttribute('min'));
+  await rate.fill('-5');
+  await editor.getByRole('button', { name: 'Save invoice', exact: true }).click();
+  await expect(editor.getByRole('alert')).toContainText('Each rate must be a valid amount');
+  await rate.fill('50');
+  const tax = editor.getByLabel('Tax percent');
+  await tax.evaluate(input => input.removeAttribute('min'));
+  await tax.fill('-1');
+  await editor.getByRole('button', { name: 'Save invoice', exact: true }).click();
+  await expect(editor.getByRole('alert')).toContainText('Tax must be between 0 and 100 percent.');
+  await tax.fill('0');
+  await editor.getByLabel('Add service').selectOption({ label: 'Grant Writing - $30.00/hr' });
+  await editor.getByLabel('Hours').fill('0');
+  const minutes = editor.getByLabel('Minutes');
+  await minutes.evaluate(input => input.removeAttribute('max'));
+  await minutes.fill('60');
+  await editor.getByRole('button', { name: 'Save invoice', exact: true }).click();
+  await expect(editor.getByRole('alert')).toContainText('Check hourly time');
 });
 test.afterAll(async () => { await db?.terminate(); await app?.delete(); });

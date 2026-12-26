@@ -1,7 +1,17 @@
 export const PAYMENT_METHODS = [
+
+  { value: "stripe", label: "Stripe" },
+
+  { value: "card", label: "Credit or debit card" },
+
+  { value: "ach", label: "ACH / bank transfer" },
   { value: "venmo", label: "Venmo" },
   { value: "cash-app", label: "Cash App" },
   { value: "zelle", label: "Zelle" },
+
+  { value: "paypal", label: "PayPal" },
+  { value: "square", label: "Square" },
+  { value: "quickbooks", label: "QuickBooks Payments" },
   { value: "check", label: "Check" },
   { value: "wire", label: "Wire" },
   { value: "cash", label: "Cash" },

@@ -77,7 +77,7 @@ export default function Layout() {
 
   return (
     <div className="flex h-dvh min-w-0 bg-[#f8fafc]">
-      {/* Sidebar — navy gradient matching HSST website */}
+
       <aside
         className="hidden md:flex flex-col w-56 shrink-0 border-r border-blue-900/10"
         style={{ background: 'linear-gradient(180deg, #132e54 0%, #0a1f3a 100%)' }}

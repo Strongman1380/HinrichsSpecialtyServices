@@ -21,20 +21,20 @@
     />
     <style>
       .va-page {
-        background: #071323;
+        background: var(--background);
         color: #f0f4ff;
       }
       .va-hero {
-        min-height: 76vh;
+        min-height: auto;
         display: grid;
         align-items: end;
-        padding: 8rem 0 5rem;
+        padding: calc(72px + var(--section-space)) 0 var(--section-space);
         background:
           linear-gradient(90deg, rgba(7, 19, 35, 0.98) 0%, rgba(7, 19, 35, 0.88) 39%, rgba(7, 19, 35, 0.18) 100%),
           url("images/va-hero.webp") center/cover;
       }
       .va-wrap {
-        width: min(1120px, calc(100% - 3rem));
+        width: min(var(--container-max), calc(100% - 2 * var(--gutter)));
         margin: 0 auto;
       }
       .va-copy {
@@ -49,9 +49,9 @@
         margin-bottom: 1.25rem;
       }
       .va-hero h1 {
-        font-size: clamp(2.8rem, 7vw, 6.2rem);
-        line-height: 0.98;
-        letter-spacing: -0.055em;
+        font-size: var(--text-title);
+        line-height: 1.12;
+        letter-spacing: -0.03em;
         margin: 0 0 1.5rem;
       }
       .va-hero h1 span {
@@ -70,21 +70,21 @@
         margin-top: 2rem;
       }
       .va-section {
-        padding: 6rem 0;
+        padding: var(--section-space) 0;
       }
       .va-section.light {
         background: #0b1d34;
         color: #f0f4ff;
       }
       .va-section h2 {
-        font-size: clamp(2rem, 4vw, 3.4rem);
-        line-height: 1.05;
+        font-size: var(--text-section);
+        line-height: 1.2;
         letter-spacing: -0.04em;
         margin: 0 0 1rem;
       }
       .va-section-intro {
         max-width: 650px;
-        color: #64748b;
+        color: var(--muted);
         line-height: 1.7;
         font-size: 1.05rem;
       }
@@ -172,8 +172,11 @@
           grid-template-columns: 1fr;
         }
         .va-hero {
-          min-height: 78vh;
+          min-height: auto;
           background-position: 64% center;
+          background-image:
+            linear-gradient(90deg, rgba(7, 19, 35, 0.93), rgba(7, 19, 35, 0.76)),
+            url("images/va-hero.webp");
         }
       }
     </style>

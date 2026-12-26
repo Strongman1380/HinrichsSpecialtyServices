@@ -28,35 +28,51 @@
   }
 
   function initMobileNavigation() {
-    const toggle = document.querySelector(".nav-toggle");
-    const menu = document.querySelector(".nav-menu");
+    const header = document.querySelector('.header');
+    const toggle = header?.querySelector('.nav-toggle');
+    const menu = header?.querySelector('.nav-menu');
+    const disclosure = header?.querySelector('.nav-disclosure');
+    const summary = disclosure?.querySelector('summary');
     if (!toggle || !menu) return;
+toggle.setAttribute('aria-label', 'Toggle navigation menu');
 
-    toggle.setAttribute("aria-label", "Toggle navigation menu");
-    toggle.setAttribute("aria-expanded", "false");
-
+    const closeServices = () => { if (disclosure) disclosure.open = false; };
     const setOpen = (open) => {
-      menu.classList.toggle("active", open);
-      toggle.classList.toggle("active", open);
-      toggle.setAttribute("aria-expanded", String(open));
+      menu.classList.toggle('active', open);
+      toggle.classList.toggle('active', open);
+      toggle.setAttribute('aria-expanded', String(open));
+      if (!open) closeServices();
     };
-    const toggleMenu = () => setOpen(!menu.classList.contains("active"));
-
-    toggle.addEventListener("click", toggleMenu);
-    menu.querySelectorAll("a").forEach((link) => link.addEventListener("click", () => setOpen(false)));
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && menu.classList.contains("active")) {
+    setOpen(false);
+    header.classList.add('nav-enhanced');
+    toggle.addEventListener('click', () => setOpen(!menu.classList.contains('active')));
+    menu.querySelectorAll('a').forEach(link => link.addEventListener('click', () => setOpen(false)));
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      if (disclosure?.open) {
+        closeServices();
+        summary.focus();
+        event.preventDefault();
+      } else if (menu.classList.contains('active')) {
         setOpen(false);
         toggle.focus();
+        event.preventDefault();
       }
     });
-    document.addEventListener("click", (event) => {
+    const dismiss = event => {
+      if (disclosure && !disclosure.contains(event.target)) closeServices();
       if (!toggle.contains(event.target) && !menu.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener('click', dismiss);
+    document.addEventListener('focusin', dismiss);
+window.matchMedia('(max-width: 1100px)').addEventListener('change', event => {
+      const focused = document.activeElement;
+      const restoreFocus = menu.classList.contains('active') || disclosure?.open || menu.contains(focused) || focused === toggle;
+      setOpen(false);
+      if (restoreFocus) {
+        (event.matches ? toggle : summary || header.querySelector('.nav-logo-link')).focus();
+      }
     });
-    document.addEventListener("focusin", (event) => {
-      if (!toggle.contains(event.target) && !menu.contains(event.target)) setOpen(false);
-    });
-    window.matchMedia("(max-width: 1100px)").addEventListener("change", () => setOpen(false));
   }
 
   function initScrollReveal() {

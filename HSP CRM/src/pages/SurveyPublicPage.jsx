@@ -163,7 +163,7 @@ export default function SurveyPublicPage() {
             <CheckCircle2 size={36} className="text-emerald-500" />
           </div>
           <h1 className="text-2xl font-bold text-slate-800 mb-2">Thank You!</h1>
-          <p className="font-semibold text-slate-600 mb-1">"{survey.title}" — completed</p>
+          <p className="font-semibold text-slate-600 mb-1">"{survey.title}" completed</p>
           <p className="text-sm text-slate-500">
             Your response has been recorded. We appreciate you taking the time to share your feedback.
           </p>

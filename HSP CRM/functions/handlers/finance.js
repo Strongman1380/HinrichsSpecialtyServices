@@ -1,4 +1,4 @@
-const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const admin = require('firebase-admin');
 const crypto = require('node:crypto');
 const { verifyAdmin } = require('./auth');
 const { applyCors } = require('./cors');
@@ -6,12 +6,13 @@ const { rejectOversizedJson } = require('./request-limits');
 const { fail, cents, text, invoiceFields, paymentFields, receivedCents, paymentState } = require('./finance-model');
 const { normalizeInvoiceNumber, reservationId, sequenceValue } = require('./finance-numbers');
 const { financeActivity } = require('./finance-activity');
+const { assertStripeMutation, verifyStripePayment, verifyStripeRefund } = require('./invoice-checkout');
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
 const id = value => { if (!/^[\w-]{1,200}$/.test(value || '')) fail('Invalid record identifier.'); return value; };
 function conflict() { const e = new Error('This record changed. Close and reopen it before saving.'); e.status = 409; throw e; }
 function checkVersion(record, expected) { if (Number(record.version || 0) !== expected) conflict(); }
 
-async function execute(db, user, body) {
+async function execute(db, user, body, verifyPayment = verifyStripePayment, verifyRefund = verifyStripeRefund) {
   const { action, data = {}, expectedVersion } = body;
   if (!data || typeof data !== 'object' || Array.isArray(data)) fail('Invalid financial data.');
   const requestId = id(body.requestId);
@@ -27,9 +28,10 @@ async function execute(db, user, body) {
     const old = snapshot.exists ? snapshot.data() : null;
     if (body.id && !old) fail('Record no longer exists.');
     if (old) checkVersion(old, expectedVersion);
-    const stamp = FieldValue.serverTimestamp();
+    const stamp = admin.firestore.FieldValue.serverTimestamp();
     const version = Number(old?.version || 0) + 1;
     let patch = {}, writes = [], invoiceEvents = [];
+    let stripeReference = null;
     const reason = text(data.correctionReason, 1000);
     const corrections = data.invoiceReconciliations ?? [];
     if (!Array.isArray(corrections) || corrections.length > 2 || (corrections.length && (action !== 'payment.save' || !old))) fail('Reconciliation must accompany an existing payment correction.');
@@ -44,7 +46,15 @@ async function execute(db, user, body) {
       if (!old) fail('Record no longer exists.');
       patch = { archivedAt: data.archived === false ? null : stamp, archivedBy: data.archived === false ? null : user.uid };
     } else if (collection === 'invoices') {
+      if (old?.discount != null && Number(old.discount) !== 0 && !Object.hasOwn(data, 'discount')) fail('This invoice has a discount. Reload the latest CRM before editing it.');
       patch = invoiceFields(data);
+      const issuedStripe = old?.paymentOptions?.methods?.some(method => method.id === 'stripe');
+      if (issuedStripe && (
+        patch.contactId !== (old.contactId || old.clientId || '') ||
+        patch.clientEmail.toLowerCase() !== String(old.clientEmail || '').trim().toLowerCase()
+      )) {
+        fail('This invoice has a Stripe payment link. Issue a new invoice to change the recipient.');
+      }
       const payments = await tx.get(db.collection('payments').where('invoiceId', '==', reference.id));
       const received = payments.docs.reduce((sum, d) => sum + receivedCents(d.data()), 0);
       let adjustment = Number(old?.adjustmentCents || 0);
@@ -94,9 +104,30 @@ async function execute(db, user, body) {
       writes.push([sequence, { value: next }], [numberRef, { invoiceId: reference.id, normalizedNumber }]);
     } else {
       patch = paymentFields({ ...data, contactId: data.contactId ?? (old?.contactId || old?.clientId || '') });
+      if (old?.method === 'stripe' && ['method', 'contactId', 'invoiceId', 'amount', 'reference'].some(field => patch[field] !== old[field])) {
+        fail('A verified Stripe payment keeps its original method, client, invoice, amount, and reference.');
+      }
       const client = await tx.get(db.collection('contacts').doc(id(patch.contactId)));
       const retainedClient = patch.contactId === (old?.contactId || old?.clientId);
-      if (!client.exists || (client.data().archivedAt && !retainedClient)) fail('Choose an active client.');
+      if (!client.exists || (client.data().archivedAt && !retainedClient && patch.method !== 'stripe')) fail('Choose an active client.');
+      if (patch.method === 'stripe') {
+        if (!patch.invoiceId || !/^cs_(?:test|live)_[A-Za-z0-9]{1,180}$/.test(patch.reference)) {
+          fail('Choose the linked invoice and enter its Stripe Checkout Session ID.');
+        }
+        if (patch.status === 'pending' || (old?.method !== 'stripe' && patch.status !== 'received')) {
+          fail('Record a new Stripe payment after Stripe confirms receipt.');
+        }
+        if (old?.method === 'stripe' && old.status === 'reversed' && patch.status !== 'reversed') fail('A fully refunded Stripe payment cannot be restored.');
+        if (old?.method === 'stripe' && old.status === 'received' && patch.status === 'reversed') {
+          if (!reason) fail('Enter a reason for reversing this Stripe payment.');
+          await verifyRefund(patch.reference, patch.invoiceId, cents(patch.amount));
+        }
+        const ref = db.collection('_stripePaymentReferences').doc(patch.reference);
+        const registered = await tx.get(ref);
+        if (registered.exists && registered.data().paymentId !== reference.id) fail('This Stripe payment is already recorded.');
+        if (!registered.exists) await verifyPayment(patch.reference, patch.invoiceId, cents(patch.amount));
+        if (!registered.exists) stripeReference = ref;
+      }
       patch.contactName = [client.data().firstName, client.data().lastName].filter(Boolean).join(' ') || client.data().company || 'Client';
       const affectedIds = [...new Set([old?.invoiceId, patch.invoiceId].filter(Boolean))];
       if ([...reconciliations.keys()].some(invoiceId => !affectedIds.includes(invoiceId))) fail('Only invoices affected by this payment may be reconciled.');
@@ -107,7 +138,7 @@ async function execute(db, user, body) {
         const invoice = invoiceSnap.data();
         if (patch.invoiceId === invoiceId && data.invoiceExpectedVersion !== undefined) checkVersion(invoice, Number(data.invoiceExpectedVersion));
         const retainedInvoice = old?.invoiceId === invoiceId && retainedClient;
-        if (patch.invoiceId === invoiceId && ((invoice.contactId || invoice.clientId) !== patch.contactId || (!retainedInvoice && (invoice.archivedAt || client.data().archivedAt)))) fail('Choose an active invoice belonging to an active client. Existing archived links can be retained or removed.');
+        if (patch.invoiceId === invoiceId && ((invoice.contactId || invoice.clientId) !== patch.contactId || (!retainedInvoice && patch.method !== 'stripe' && (invoice.archivedAt || client.data().archivedAt)))) fail('Choose an active invoice belonging to an active client. Existing archived links can be retained or removed.');
         const linked = await tx.get(db.collection('payments').where('invoiceId', '==', invoiceId));
         const before = linked.docs.reduce((sum, d) => sum + receivedCents(d.data()), 0);
         const reconciliation = reconciliations.get(invoiceId);
@@ -121,16 +152,23 @@ async function execute(db, user, body) {
           fail(`Invoice ${invoice.invoiceNumber || invoiceId}: this payment correction conflicts with its negative balance adjustment. Include a verified paid amount after the change and a reconciliation reason.`);
         }
         const invoicePatch = { ...paymentState(cents(invoice.total), received, adjustment, invoice.status), version: Number(invoice.version || 0) + 1, updatedAt: stamp, ...(reconciliation ? { lastCorrectionReason: reconciliation.reason } : {}) };
+        await assertStripeMutation(tx, db, invoiceId, invoicePatch, invoice, patch.method === 'stripe' && patch.status === 'received' ? patch.reference : undefined);
         writes.push([invoiceRef, invoicePatch]);
         invoiceEvents.push(financeActivity({ entity: 'invoices', entityId: invoiceId, action: reconciliation ? 'invoice.reconcile' : 'invoice.payment_update', user, before: invoice, patch: invoicePatch, reason: reconciliation?.reason || reason, stamp, paymentId: reference.id }));
       }
     }
+    if (collection === 'invoices' && old) await assertStripeMutation(tx, db, reference.id, patch, old);
     // Keep legacy aliases synchronized when a financial record is explicitly moved or unlinked.
     // Activity retains the original clientId in its historical identity and before snapshot.
     if (!action.endsWith('.archive') && old && Object.hasOwn(old, 'clientId')) patch.clientId = patch.contactId;
     // All reads above precede every write, so retries see a consistent ledger.
     for (const [ref, value] of writes) tx.set(ref, value, { merge: true });
-    tx.set(reference, { ...patch, version, updatedAt: stamp, ...(!old ? { createdAt: stamp, archivedAt: null } : {}) }, { merge: true });
+    tx.set(reference, {
+      ...patch, version, updatedAt: stamp,
+      ...(!old ? { createdAt: stamp, archivedAt: null } : {}),
+      ...(!old && collection === 'invoices' ? { paymentOptionsVersion: 1 } : {})
+    }, { merge: true });
+    if (stripeReference) tx.create(stripeReference, { paymentId: reference.id, invoiceId: patch.invoiceId });
     const result = { id: reference.id, version, invoiceNumber: patch.invoiceNumber || null };
     const eventAction = action.endsWith('.archive') && data.archived === false ? action.replace('.archive', '.restore') : action === 'payment.save' && old?.status !== 'reversed' && patch.status === 'reversed' ? 'payment.reverse' : action;
     tx.create(db.collection('activity').doc(), financeActivity({ entity: collection, entityId: reference.id, action: eventAction, user, before: old, patch, reason: reason || [...reconciliations.values()].map(value => value.reason).join('; '), stamp }));
@@ -147,7 +185,7 @@ module.exports = async (req, res) => {
   const auth = await verifyAdmin(req);
   if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
   if (rejectOversizedJson(req, res, 100000)) return;
-  try { return res.json(await execute(getFirestore(), auth.user, req.body || {})); }
+  try { return res.json(await execute(admin.firestore(), auth.user, req.body || {})); }
   catch (error) { console.error('[finance]', error.message); return res.status(error.status || 500).json({ error: error.status ? error.message : 'Financial operation failed. Retry with the same request.' }); }
 };
 module.exports.execute = execute;

@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { PUBLIC_PAGES } from '../../src/scripts/site-pages.js';
+import { PUBLIC_NAVIGATION, PUBLIC_PAGES } from '../../src/scripts/site-pages.js';
+test.describe.configure({ timeout: 120_000 });
 
+const headerPages = PUBLIC_NAVIGATION.flatMap(item => item.files || [item.file]);
 const publicErrors = new WeakMap();
 test.beforeEach(async ({ page, baseURL }, testInfo) => {
   const errors = [];
@@ -11,6 +13,7 @@ test.beforeEach(async ({ page, baseURL }, testInfo) => {
     if (response.url().startsWith(`${origin}/`) && response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
   });
   page.on('requestfailed', request => {
+    if (request.resourceType() === 'script' && testInfo.annotations.some(annotation => annotation.type === 'javascript-disabled')) return;
     if (request.url().startsWith(`${origin}/`) && !/ERR_ABORTED|cancelled/i.test(request.failure()?.errorText || '')) errors.push(`Failed request ${request.url()}`);
   });
   page.on('console', message => {
@@ -28,7 +31,7 @@ test.afterEach(async ({ page }) => {
   finally { await page.unrouteAll({ behavior: 'wait' }); }
 });
 
-for (const width of [320, 390, 768, 1024, 1101, 1440]) {
+for (const width of [320, 375, 390, 600, 768, 900, 1024, 1101, 1200, 1279, 1280, 1440, 1920]) {
   test(`all public pages fit and navigate at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -60,11 +63,20 @@ for (const width of [320, 390, 768, 1024, 1101, 1440]) {
       } else {
         const menu = await nav.boundingBox();
         const brand = await page.locator('.nav-logo-link').boundingBox();
-        expect(menu.x, entry.file).toBeGreaterThanOrEqual(brand.x + brand.width);
+        expect(menu.x - brand.x - brand.width, entry.file).toBeGreaterThanOrEqual(16);
         expect(menu.x + menu.width, entry.file).toBeLessThanOrEqual(width);
-        await expect(nav.locator('a[href="/crm/login"]')).toBeVisible();
+        await expect(nav.locator('a[href="contact.html"]')).toBeVisible();
       }
-      await expect(nav.locator('[aria-current=page]')).toHaveCount(entry.nav ? 1 : 0);
+      if (entry.file === 'contact.html' && width <= 640) {
+        const heading = await page.getByRole('heading', { name: 'Partner With HSST' }).boundingBox();
+        expect(heading.y, entry.file).toBeLessThan(230);
+        const messageLink = page.getByRole('link', { name: 'Send a Message' });
+        await expect(messageLink).toBeVisible();
+        await messageLink.click();
+        await expect(page.locator('#contactForm')).toBeInViewport();
+        expect(await page.locator('#contactForm').evaluate(form => form.getBoundingClientRect().top)).toBeGreaterThanOrEqual(72);
+      }
+      await expect(nav.locator('[aria-current=page]')).toHaveCount(headerPages.includes(entry.file) ? 1 : 0);
       await expect(page.locator('footer a[href="/crm/login"]')).toHaveText('Admin CRM');
       await expect(page.locator('footer a[href="portfolio.html"]')).toHaveCount(1);
     }
@@ -98,8 +110,8 @@ for (const width of [320, 390, 768, 1024, 1440]) {
         await toggle.focus();
         await page.keyboard.press('Space');
         await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-        await page.locator('.nav-menu a[href="/crm/login"]').focus();
-        await expect(page.locator('.nav-menu a[href="/crm/login"]')).toBeInViewport();
+        await page.locator('.nav-menu a[href="contact.html"]').focus();
+        await expect(page.locator('.nav-menu a[href="contact.html"]')).toBeInViewport();
         await page.keyboard.press('Escape');
         await expect(toggle).toBeFocused();
         await expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -178,4 +190,80 @@ test('failed requests survive reload with all lead fields and one confirmed GA e
   const ga = await page.evaluate(() => window.dataLayer.map(args => [...args]));
   expect(ga.filter(args => args[0] === 'event' && args[1] === 'page_view')).toHaveLength(1);
   expect(ga.find(args => args[0] === 'config')[2].send_page_view).toBe(false);
+});
+
+for (const width of [390, 1024, 1440]) {
+  test(`Services disclosure supports keyboard, dismissal and current page at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/grant-writing.html');
+    const mobile = page.locator('.nav-toggle');
+    if (width <= 1100) await mobile.click();
+    const details = page.locator('.nav-disclosure');
+    const summary = details.locator('summary');
+    const grant = details.locator('a[href="grant-writing.html"]');
+    await expect(details).toHaveClass(/has-current-page/);
+    await expect(grant).toHaveAttribute('aria-current', 'page');
+    await expect(grant).toBeHidden();
+    await summary.focus();
+    await page.keyboard.press('Enter');
+    await expect(grant).toBeVisible();
+    await page.keyboard.press(process.platform === 'darwin' && /webkit|Safari/.test(test.info().project.name) ? 'Alt+Tab' : 'Tab');
+    await expect(details.locator('a').first()).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(summary).toBeFocused();
+    await expect(grant).toBeHidden();
+    await page.keyboard.press(process.platform === 'darwin' && /webkit|Safari/.test(test.info().project.name) ? 'Alt+Tab' : 'Tab');
+    await expect(page.locator('.nav-menu a[href="portfolio.html"]')).toBeFocused();
+    await summary.focus();
+    await page.keyboard.press('Space');
+    await expect(grant).toBeVisible();
+    await page.locator('.nav-logo-link').focus();
+    await expect(grant).toBeHidden();
+    if (width <= 1100) await mobile.click();
+    await summary.click();
+    await page.mouse.click(20, 850);
+    await expect(grant).toBeHidden();
+    if (width <= 1100) await mobile.click();
+    await summary.click();
+    await grant.focus();
+    await page.setViewportSize({ width: width <= 1100 ? 1440 : 390, height: 900 });
+    await expect(grant).toBeHidden();
+    await expect(mobile).toHaveAttribute('aria-expanded', 'false');
+    await expect(width <= 1100 ? summary : mobile).toBeFocused();
+    await expect(page.locator('header a[href="/crm/login"]')).toHaveText('Admin CRM');
+  });
+}
+
+test('legal panels are readable and contact form precedes contact cards', async ({ page }) => {
+  for (const file of ['privacy.html', 'terms.html', 'data-deletion.html']) {
+    await page.goto(`/${file}`);
+    const contrast = await page.locator('.privacy-body, .terms-body, .policy-body').evaluate(element => {
+      const rgb = value => value.match(/[\d.]+/g).slice(0, 3).map(Number);
+      const luminance = value => rgb(value).map(c => c / 255).map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+      const fg = luminance(getComputedStyle(element).color);
+      const bg = luminance(getComputedStyle(element.closest('section')).backgroundColor);
+      return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+    });
+    expect(contrast, file).toBeGreaterThanOrEqual(4.5);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/contact.html');
+  const position = await page.locator('#contactForm').evaluate(form => ({ top: form.getBoundingClientRect().top, beforeCards: Boolean(form.compareDocumentPosition(document.querySelector('.contact-methods')) & Node.DOCUMENT_POSITION_FOLLOWING) }));
+  expect(position.beforeCards).toBe(true);
+  expect(position.top).toBeLessThan(1000);
+});
+
+test.describe('mobile fallback without JavaScript', () => {
+  test.use({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+  test('mobile navigation stays usable without JavaScript and does not cover content', async ({ page }) => {
+    test.info().annotations.push({ type: 'javascript-disabled', description: 'Browser intentionally blocks script execution.' });
+    await page.goto('/contact.html');
+    const header = await page.locator('.header').boundingBox();
+    const heading = await page.locator('h1').boundingBox();
+    expect(heading.y).toBeGreaterThanOrEqual(header.y + header.height);
+    await page.locator('.nav-disclosure > summary').click();
+    await expect(page.locator('.nav-submenu a[href="grant-writing.html"]')).toBeVisible();
+    await page.locator('.nav-submenu a[href="grant-writing.html"]').click();
+    await expect(page).toHaveURL(/grant-writing\.html$/);
+  });
 });

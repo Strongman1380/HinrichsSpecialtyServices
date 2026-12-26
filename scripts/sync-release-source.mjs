@@ -6,7 +6,7 @@ const source = process.cwd(), target = path.resolve(process.argv[2] || '');
 if (!process.argv[2] || target === source || target.startsWith(source + path.sep) || !fs.existsSync(path.join(target, '.git'))) throw new Error('Provide the separate, clean release Git worktree');
 const gitFiles = (directory, args) => execFileSync('git', ['-C', directory, 'ls-files', '-z', ...args], { encoding: 'utf8' }).split('\0').filter(Boolean);
 const allowed = name => !/(^|\/)(\.git|node_modules|dist|\.firebase|\.playwright-mcp|test-results|playwright-report)(\/|$)/.test(name) && !/(^|\/)\.env(\.|$)/.test(name) && !/(\.DS_Store|\.log|\.png$.*screenshot)/.test(name);
-const rootAdditions = /^(\.node-version|\.github\/workflows\/|public\/|scripts\/|tests\/|src\/|css\/|js\/main-public\.js$|images\/|favicon\.ico$|apple-touch-icon\.png$|portfolio\.html$|virtual-assistance\.html$|links\.html$|firebase\.test\.json$|vitest\.rules\.config\.js$|tailwind\.config\.js$|tailwind\.marcelo\.js$|DESIGN_SYSTEM\.md$|\.impeccable\.md$|notes\/hostinger-deployment-runbook\.md$|notes\/2026-09-11-release\.md$)/;
+const rootAdditions = /^(\.node-version|\.github\/workflows\/|public\/|scripts\/|tests\/|src\/|css\/|js\/main-public\.js$|images\/|favicon\.ico$|apple-touch-icon\.png$|portfolio\.html$|virtual-assistance\.html$|grant-writing\.html$|security\.html$|links\.html$|firebase\.test\.json$|vitest\.rules\.config\.js$|tailwind\.config\.js$|tailwind\.marcelo\.js$|DESIGN_SYSTEM\.md$|\.impeccable\.md$|notes\/hostinger-deployment-runbook\.md$|notes\/2026-09-11-release\.md$)/;
 const copied = [];
 function copy(name, fromRoot = source, prefix = '') {
   if (!allowed(name) && !name.endsWith('.env.example')) return;

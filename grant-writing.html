@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Grant Writing &amp; Research | Hinrichs Specialty Services and Technology</title>
+    <meta
+      name="description"
+      content="Explore grant opportunities with HSST. We research funding, review eligibility, and help prepare applications. Costs are agreed upon before work begins."
+    />
+    <link rel="canonical" href="https://www.hinrichsspecialtyservices.com/grant-writing.html" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="css/styles.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      .grant-page { background: var(--background); color: #f0f4ff; }
+      .grant-wrap { width: min(var(--container-max), calc(100% - 2 * var(--gutter))); margin: 0 auto; }
+      .grant-hero {
+        display: grid;
+        align-items: center;
+        min-height: auto;
+        padding: calc(72px + var(--section-space)) 0 var(--section-space);
+        background: radial-gradient(circle at 85% 15%, rgba(96, 165, 250, 0.2), transparent 38%),
+          linear-gradient(135deg, #132e54, #071323 72%);
+      }
+      .grant-copy > * { max-width: 760px; }
+      .grant-kicker {
+        margin: 0 0 1.25rem;
+        color: #f58220;
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+      .grant-hero h1 {
+        margin: 0 0 1.5rem;
+        font-size: var(--text-title);
+        line-height: 1.12;
+        letter-spacing: -0.03em;
+      }
+      .grant-lead { max-width: 720px; color: #dbeafe; font-size: clamp(1.08rem, 2vw, 1.35rem); line-height: 1.7; }
+      .grant-actions { display: flex; flex-wrap: wrap; gap: 0.85rem; margin-top: 2rem; }
+      .grant-section { padding: var(--section-space) 0; }
+      .grant-section h2 { margin: 0 0 1.5rem; font-size: var(--text-section); }
+      .grant-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+      .grant-card { padding: 2rem; border: 1px solid rgba(96, 165, 250, 0.25); border-radius: 1.25rem; background: rgba(19, 46, 84, 0.6); }
+      .grant-card h3 { margin: 0 0 0.7rem; font-size: 1.15rem; }
+      .grant-card p, .grant-note { margin: 0; color: #cbd5e1; line-height: 1.7; }
+      .grant-cta { background: #132e54; }
+
+      .grant-cta p { color: #dbeafe; line-height: 1.7; }
+      @media (max-width: 800px) {
+        .grant-hero { min-height: auto; padding: calc(72px + var(--section-space)) 0 var(--section-space); }
+        .grant-grid { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body class="grant-page">
+    <!-- public-header -->
+    <main>
+      <section class="grant-hero" aria-labelledby="grant-title">
+        <div class="grant-wrap grant-copy">
+          <p class="grant-kicker">Funding support for your goals</p>
+          <h1 id="grant-title">Grant Writing &amp; Research</h1>
+          <p class="grant-lead">We help anyone explore grants for their goals—from individuals and businesses to nonprofits, community groups, and other projects. We can research opportunities, review eligibility, and help prepare grant applications.</p>
+          <div class="grant-actions">
+            <a href="contact.html?service=grant-writing" class="btn btn-primary">Send Us a Private Message</a>
+            <a href="#how-we-help" class="btn btn-outline">How We Help</a>
+          </div>
+        </div>
+      </section>
+      <section class="grant-section" id="how-we-help" aria-labelledby="grant-help-title">
+        <div class="grant-wrap">
+          <h2 id="grant-help-title">Support from search to application.</h2>
+          <div class="grant-grid">
+            <article class="grant-card"><h3>Find opportunities</h3><p>Research grants that may fit your goals and the work you want to fund.</p></article>
+            <article class="grant-card"><h3>Review eligibility</h3><p>Look at funder requirements and decide which opportunities are worth pursuing.</p></article>
+            <article class="grant-card"><h3>Prepare applications</h3><p>Get help organizing information and writing a clear application.</p></article>
+          </div>
+        </div>
+      </section>
+      <section class="grant-section grant-cta" aria-labelledby="grant-contact-title">
+        <div class="grant-wrap grant-copy">
+          <h2 id="grant-contact-title">Tell us what you want to fund.</h2>
+          <p>Send us a private message through our contact form. Tell us what you’re looking to fund, and we’ll help you work through the next steps.</p>
+          <p>Costs will be discussed and agreed upon before any grant research or application work begins.</p>
+          <p class="grant-note">Grant availability depends on eligibility and funding opportunities. Funding awards are not guaranteed.</p>
+          <div class="grant-actions">
+            <a href="contact.html?service=grant-writing" class="btn btn-primary">Send Us a Private Message</a>
+          </div>
+        </div>
+      </section>
+    </main>
+    <!-- public-footer -->
+    <script src="js/database.js"></script>
+    <script src="js/toast.js"></script>
+    <script src="js/validation.js"></script>
+    <script src="js/main-public.js"></script>
+    <script type="module" src="js/chatbot.js"></script>
+  </body>
+</html>

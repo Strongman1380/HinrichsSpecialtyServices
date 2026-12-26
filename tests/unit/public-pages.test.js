@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PUBLIC_PAGES, SITE_ORIGIN, publicPageInputs, renderSitemap } from '../../src/scripts/site-pages.js';
+import { PUBLIC_NAVIGATION, PUBLIC_PAGES, SITE_ORIGIN, publicPageInputs, renderSitemap } from '../../src/scripts/site-pages.js';
 import { publicPagesPlugin, renderPublicPage } from '../../src/components/public-pages-plugin.js';
+
+const headerPages = PUBLIC_NAVIGATION.flatMap(item => item.files || [item.file]);
 
 describe('public page inventory', () => {
   it('renders complete static navigation, current pages and footer on every public page', () => {
@@ -14,14 +16,16 @@ describe('public page inventory', () => {
       expect(document.querySelectorAll('.skip-link')).toHaveLength(1);
       expect(document.querySelector('.nav-brand-image')?.getAttribute('src')).toBe('/images/hsst-logo-96.webp');
       expect(document.querySelector('.nav-toggle')?.tagName).toBe('BUTTON');
-      expect(document.querySelectorAll('.nav-menu [aria-current=page]')).toHaveLength(page.nav ? 1 : 0);
-      if (page.nav) expect(document.querySelector('.nav-menu [aria-current=page]').textContent).toBe(page.label);
+      expect(document.querySelectorAll('.nav-menu [aria-current=page]')).toHaveLength(headerPages.includes(page.file) ? 1 : 0);
+      if (headerPages.includes(page.file)) expect(document.querySelector('.nav-menu [aria-current=page]').textContent).toBe(page.label);
       expect(document.querySelectorAll('footer a[href="portfolio.html"]')).toHaveLength(1);
-      for (const area of ['header', 'footer']) {
-        const admin = document.querySelector(`${area} a[href="/crm/login"]`);
-        expect(admin?.textContent).toBe('Admin CRM');
-        expect(admin?.getAttribute('target')).toBeNull();
-      }
+      expect(document.querySelector('header a[href="/crm/login"]')?.textContent).toBe('Admin CRM');
+      const admin = document.querySelector('footer a[href="/crm/login"]');
+      expect(admin?.textContent).toBe('Admin CRM');
+      expect(admin?.getAttribute('target')).toBeNull();
+      expect([...document.querySelector('.nav-menu').children]).toHaveLength(6);
+expect([...document.querySelectorAll('.nav-submenu a')].map(a => a.textContent)).toEqual(['Digital Solutions', 'Virtual Assistant', 'Grant Writing', 'Security']);
+      expect(Boolean(document.querySelector('.nav-disclosure.has-current-page'))).toBe(['digital-solutions.html', 'virtual-assistance.html', 'grant-writing.html', 'security.html'].includes(page.file));
       expect(html).not.toMatch(/<!-- (public-header|public-footer|\w+-links|admin-link) -->/);
       expect(renderPublicPage(html, page.file)).toBe(html);
     }

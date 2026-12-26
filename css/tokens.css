@@ -1,0 +1,140 @@
+/* Public-site tokens. Dark theme is intentional, independent of OS preference. */
+:root {
+  /* Brand Palette */
+  --navy:      #060d18;
+  --navy-2:    #0c1526;
+  --navy-3:    #111e35;
+  --navy-4:    #172543;
+  --navy-5:    #1e2f52;
+
+  --blue:       #3b82f6;
+  --blue-2:     #2563eb;
+  --blue-light: #60a5fa;
+  --blue-dim:   rgba(59, 130, 246, 0.15);
+
+  --orange:     #f97316;
+  --orange-2:   #ea6c0a;
+  --orange-light: #fb923c;
+
+  --gold:       #fbbf24;
+
+  /* Surfaces */
+  --background: #060d18;
+  --surface:    #0c1526;
+  --surface-2:  #111e35;
+  --surface-3:  #172543;
+  --surface-glass: rgba(12, 21, 38, 0.72);
+
+  /* Text */
+  --foreground:      #f0f4ff;
+  --foreground-dim:  rgba(240, 244, 255, 0.85);
+  --muted:           #b9c8dd;
+  --muted-2:         #a7b8cf;
+
+  /* Borders */
+  --border:        rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --border-blue:   rgba(59, 130, 246, 0.22);
+  --border-glow:   rgba(59, 130, 246, 0.35);
+
+  /* Glows */
+  --glow-blue:       0 0 30px rgba(59, 130, 246, 0.35);
+  --glow-blue-sm:    0 0 12px rgba(59, 130, 246, 0.25);
+  --glow-orange:     0 0 20px rgba(249, 115, 22, 0.4);
+  --glow-green:      0 0 20px rgba(59, 130, 246, 0.3);
+  --glow-green-intense: 0 0 40px rgba(59, 130, 246, 0.5);
+  --glow-teal:       0 0 14px rgba(249, 115, 22, 0.4);
+  --glow-gold:       0 0 20px rgba(251, 191, 36, 0.4);
+  --glow-purple:     0 0 20px rgba(139, 92, 246, 0.3);
+  --glow-glass:      0 8px 32px rgba(0, 0, 0, 0.5);
+
+  /* Shadows */
+  --shadow-sm:    0 2px 8px  rgba(0, 0, 0, 0.35);
+  --shadow-md:    0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-lg:    0 20px 48px rgba(0, 0, 0, 0.55);
+  --shadow-xl:    0 32px 64px rgba(0, 0, 0, 0.65);
+  --shadow-hover: 0 24px 48px rgba(0, 0, 0, 0.6), 0 0 30px rgba(59, 130, 246, 0.15);
+  --shadow-glass: 0 8px 32px rgba(0, 0, 0, 0.5);
+
+  /* Radius */
+  --radius-sm:  0.375rem;
+  --radius-md:  0.75rem;
+  --radius-lg:  1rem;
+  --radius-xl:  1.5rem;
+  --radius-2xl: 2rem;
+  --radius-3xl: 2.5rem;
+
+  /* Typography */
+  --font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+  --font-weight-light:    300;
+  --font-weight-normal:   400;
+  --font-weight-medium:   500;
+  --font-weight-semibold: 600;
+  --font-weight-bold:     700;
+  --font-weight-extrabold: 800;
+
+  /* Spacing */
+  --space-1:   0.25rem;   /* 4px  */
+  --space-2:   0.5rem;    /* 8px  */
+  --space-3:   0.75rem;   /* 12px */
+  --space-4:   1rem;      /* 16px */
+  --space-5:   1.5rem;    /* 24px */
+  --space-6:   2rem;      /* 32px */
+  --space-7:   3rem;      /* 48px */
+  --space-8:   4rem;      /* 64px */
+  --space-9:   5rem;      /* 80px */
+  --space-10:  6rem;      /* 96px */
+  --space-12:  7.5rem;    /* 120px */
+
+  /* Legacy spacing aliases */
+  --spacing-xs:  var(--space-2);
+  --spacing-sm:  var(--space-4);
+  --spacing-md:  var(--space-5);
+  --spacing-lg:  var(--space-6);
+  --spacing-xl:  var(--space-7);
+  --spacing-xxl: var(--space-9);
+
+  /* Marcelo Margins */
+  --margin-desktop: 60px;
+  --margin-tablet:  40px;
+  --margin-mobile:  24px;
+
+  /* Layout */
+  --container-max: 1200px;
+  --content-max:   1100px;
+
+  /* Transitions */
+  --ease-out:   cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --transition-fast:   all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-smooth: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-spring: all 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* Border Gradient */
+  --border-gradient: linear-gradient(135deg, var(--blue), var(--orange));
+
+  /* ── Legacy compatibility aliases ── */
+  --primary-green:   var(--navy);
+  --neon-green:      var(--orange);
+  --dark-green:      #0a1f3a;
+  --electric-teal:   var(--blue);
+  --matrix-green:    var(--gold);
+  --dark-bg:         var(--background);
+  --darker-bg:       var(--surface);
+  --card-bg:         var(--surface);
+  --text-light:      var(--muted);
+  --text-green:      var(--foreground);
+  --text-bright:     var(--foreground);
+  --accent-teal:     var(--orange);
+  --primary-blue:    var(--blue);
+  --white:           #f0f4ff;
+  --gutter: clamp(20px, 4vw, 40px);
+  --text-title: clamp(2.25rem, 4.5vw, 3.75rem);
+  --text-section: clamp(1.75rem, 3vw, 2.5rem);
+  --section-space: clamp(48px, 6vw, 80px);
+  --action: #2563eb;
+  --action-hover: #1d4ed8;
+  --link: #93c5fd;
+  --control-border: #6585ad;
+  --control-radius: 8px;
+}

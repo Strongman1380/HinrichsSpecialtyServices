@@ -7,11 +7,11 @@ let adminAuth = null;
 const ALLOWED_EMAIL = 'bhinrichs1380@gmail.com';
 const submissionTypes = ['contact', 'newsletter', 'membership', 'digital', 'dv', 'referrals'];
 
-// Initialize the dashboard when page loads
+
 document.addEventListener('DOMContentLoaded', async function() {
     console.log('Submissions dashboard initializing...');
     
-    // Initialize Firebase
+
     if (typeof window.initializeFirebase === 'function') {
         const success = window.initializeFirebase();
         if (success) {

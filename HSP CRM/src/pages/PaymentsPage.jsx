@@ -114,21 +114,21 @@ function PaymentForm({ payment, contacts, invoices, onClose }) {
         <div className="grid gap-4 p-6 sm:grid-cols-2">
           <label className="grid gap-1.5 text-sm font-medium text-slate-700">
             Client <span className="sr-only">required</span>
-            <select className={inputClass} value={form.contactId} onChange={(event) => set("contactId", event.target.value)} required>
+        <select className={inputClass} disabled={payment?.method === "stripe"} value={form.contactId} onChange={(event) => set("contactId", event.target.value)} required>
               <option value="">Choose a client</option>
-              {availableContacts.map((contact) => <option key={contact.id} value={contact.id}>{[contact.firstName, contact.lastName].filter(Boolean).join(" ") || contact.company}{contact.archivedAt ? " (archived — existing client)" : contact.retainedOnly ? " (existing client — not loaded)" : ""}</option>)}
+              {availableContacts.map((contact) => <option key={contact.id} value={contact.id}>{[contact.firstName, contact.lastName].filter(Boolean).join(" ") || contact.company}{contact.archivedAt ? " (archived, existing client)" : contact.retainedOnly ? " (existing client, not loaded)" : ""}</option>)}
             </select>
           </label>
           <label className="grid gap-1.5 text-sm font-medium text-slate-700">
-            Invoice (optional)
-            <select className={inputClass} value={form.invoiceId} onChange={(event) => set("invoiceId", event.target.value)}>
+        {form.method === "stripe" ? "Invoice" : "Invoice (optional)"}
+        <select className={inputClass} required={form.method === "stripe"} disabled={payment?.method === "stripe"} value={form.invoiceId} onChange={(event) => set("invoiceId", event.target.value)}>
               <option value="">Not linked to an invoice</option>
-              {availableInvoices.map((invoice) => <option key={invoice.id} value={invoice.id}>{invoice.invoiceNumber}{invoice.retainedOnly ? " (existing link — not loaded)" : ` - ${money(invoice.balanceDue ?? invoice.total)}`}{invoice.archivedAt ? " (archived — existing link)" : ""}</option>)}
+              {availableInvoices.map((invoice) => <option key={invoice.id} value={invoice.id}>{invoice.invoiceNumber}{invoice.retainedOnly ? " (existing link, not loaded)" : ` - ${money(invoice.balanceDue ?? invoice.total)}`}{invoice.archivedAt ? " (archived, existing link)" : ""}</option>)}
             </select>
           </label>
           <label className="grid gap-1.5 text-sm font-medium text-slate-700">
             Amount
-            <input className={inputClass} type="number" min="0.01" step="0.01" value={form.amount} onChange={(event) => set("amount", event.target.value)} required />
+        <input className={inputClass} type="number" min="0.01" step="0.01" readOnly={payment?.method === "stripe"} value={form.amount} onChange={(event) => set("amount", event.target.value)} required />
           </label>
           <label className="grid gap-1.5 text-sm font-medium text-slate-700">
             Date received
@@ -136,7 +136,7 @@ function PaymentForm({ payment, contacts, invoices, onClose }) {
           </label>
           <label className="grid gap-1.5 text-sm font-medium text-slate-700">
             Payment method
-            <select className={inputClass} value={form.method} onChange={(event) => set("method", event.target.value)}>
+        <select className={inputClass} disabled={payment?.method === "stripe"} value={form.method} onChange={(event) => set("method", event.target.value)}>
               {PAYMENT_METHODS.map((method) => <option key={method.value} value={method.value}>{method.label}</option>)}
             </select>
           </label>
@@ -147,14 +147,19 @@ function PaymentForm({ payment, contacts, invoices, onClose }) {
             </select>
           </div>
           <label className="grid gap-1.5 text-sm font-medium text-slate-700">
-            Reference or confirmation
-            <input className={inputClass} value={form.reference} onChange={(event) => set("reference", event.target.value)} maxLength={200} />
+        {form.method === "stripe" ? "Stripe Checkout Session ID" : "Reference or confirmation"}
+        <input className={inputClass} readOnly={payment?.method === "stripe"} required={form.method === "stripe"} value={form.reference} onChange={(event) => set("reference", event.target.value)} maxLength={200} />
           </label>
           <label className="grid gap-1.5 text-sm font-medium text-slate-700 sm:col-span-2">
             Notes
             <textarea className={inputClass} rows="3" value={form.notes} onChange={(event) => set("notes", event.target.value)} maxLength={2000} />
           </label>
-          {payment && <label className="grid gap-1.5 text-sm font-medium text-slate-700 sm:col-span-2">Correction reason (optional)<input className={inputClass} value={form.correctionReason || ""} onChange={event => set("correctionReason", event.target.value)} maxLength={1000} /></label>}
+          {payment && <label className="grid gap-1.5 text-sm font-medium text-slate-700 sm:col-span-2">
+            {payment.method === "stripe" && payment.status === "received" && form.status === "reversed"
+              ? "Correction reason (Stripe must confirm a full refund)"
+              : "Correction reason (optional)"}
+            <input className={inputClass} required={payment.method === "stripe" && payment.status === "received" && form.status === "reversed"} value={form.correctionReason || ""} onChange={event => set("correctionReason", event.target.value)} maxLength={1000} />
+          </label>}
           {affectedInvoices.map(invoice => {
             const correction = reconciliations[invoice.id];
             return <fieldset key={invoice.id} className="grid gap-3 rounded-lg border border-slate-200 p-3 sm:col-span-2">

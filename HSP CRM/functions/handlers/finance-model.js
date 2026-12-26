@@ -24,13 +24,15 @@ function invoiceFields(data) {
   const subtotalCents = items.reduce((sum, item) => sum + Math.round(cents(item.rate) * (item.isHourly ? (item.hours * 60 + item.minutes) / 60 : item.qty)), 0);
   const taxPct = Number(data.taxPct || 0);
   if (!Number.isFinite(taxPct) || taxPct < 0 || taxPct > 100) fail('Tax must be between 0 and 100 percent.');
-  const taxCents = Math.round(subtotalCents * taxPct / 100), totalCents = subtotalCents + taxCents;
+  const discountCents = cents(Object.hasOwn(data, 'discount') ? data.discount : 0, 'Discount');
+  if (discountCents > subtotalCents) fail('Discount cannot exceed subtotal.');
+  const taxCents = Math.round((subtotalCents - discountCents) * taxPct / 100), totalCents = subtotalCents - discountCents + taxCents;
   if (totalCents <= 0 || totalCents > 1e11) fail('Invoice total is out of range.');
   const issueDate = date(data.issueDate), dueDate = date(data.dueDate);
   if (dueDate < issueDate) fail('Due date cannot precede the issue date.');
   const clientEmail = text(data.clientEmail, 180);
   if (clientEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clientEmail)) fail('Enter a valid client email.');
-  return { clientName, clientEmail, contactId: text(data.contactId ?? data.clientId), issueDate, dueDate, items, taxPct, subtotal: subtotalCents / 100, tax: taxCents / 100, total: totalCents / 100, totalCents, notes: text(data.notes, 4000) };
+  return { clientName, clientEmail, contactId: text(data.contactId ?? data.clientId), issueDate, dueDate, items, taxPct, discount: discountCents / 100, subtotal: subtotalCents / 100, tax: taxCents / 100, total: totalCents / 100, totalCents, notes: text(data.notes, 4000) };
 }
 function receivedCents(payment) { return payment.status === 'received' ? cents(payment.amount) : 0; }
 function paymentState(totalCents, received, adjustment = 0, lifecycle = 'sent') {
@@ -44,7 +46,7 @@ function paymentState(totalCents, received, adjustment = 0, lifecycle = 'sent') 
 function paymentFields(data) {
   const amountCents = cents(data.amount);
   if (!amountCents || !text(data.contactId)) fail('Choose a client and enter a positive payment.');
-  if (!['venmo', 'cash-app', 'check', 'wire', 'zelle', 'cash', 'other'].includes(data.method)) fail('Choose an accepted payment method.');
+  if (!['venmo', 'cash-app', 'check', 'wire', 'zelle', 'cash', 'other', 'stripe', 'paypal', 'square', 'quickbooks', 'card', 'ach'].includes(data.method)) fail('Choose an accepted payment method.');
   if (!['received', 'pending', 'reversed'].includes(data.status)) fail('Choose a valid payment status.');
   return { contactId: text(data.contactId), invoiceId: text(data.invoiceId), amount: amountCents / 100, paymentDate: date(data.paymentDate), method: data.method, status: data.status, reference: text(data.reference), notes: text(data.notes, 2000) };
 }

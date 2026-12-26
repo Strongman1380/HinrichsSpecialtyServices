@@ -2,7 +2,7 @@
 
 document.addEventListener('DOMContentLoaded', async function() {
     initBrandNavigation();
-    // Initialize Supabase
+
     await initializeFirebase();
 
     // Setup error handling
@@ -815,7 +815,7 @@ function showStartupInquiryModal() {
     });
 }
 
-// Initialize error styles
+
 addErrorStyles();
 
 // Billing Toggle for Membership Plans

@@ -19,6 +19,29 @@ beforeAll(() => {
 });
 afterAll(async () => { await db?.terminate(); });
 describe('real Firestore financial transactions', () => {
+  it('rejects legacy edits that omit a saved discount and allows explicit removal', async () => {
+    const contactId = `legacy-editor-${crypto.randomUUID()}`;
+    await db.collection('contacts').doc(contactId).set({ firstName: 'Example' });
+    const original = { ...invoiceData(contactId), discount: 50 };
+    const created = await finance(db, user, request('invoice.save', original));
+    const legacyData = invoiceData(contactId);
+    await expect(finance(db, user, request('invoice.save', legacyData, { id: created.id, expectedVersion: created.version }))).rejects.toThrow('Reload the latest CRM');
+    await expect(finance(db, user, request('invoice.save', { ...legacyData, items: [{ description: 'Changed', rate: 200, qty: 1 }] }, { id: created.id, expectedVersion: created.version }))).rejects.toThrow('Reload the latest CRM');
+    await expect(finance(db, user, request('invoice.save', { ...legacyData, discount: null }, { id: created.id, expectedVersion: created.version }))).rejects.toThrow('Discount must be a valid amount');
+    expect((await db.collection('invoices').doc(created.id).get()).data()).toMatchObject({ subtotal: 150, discount: 50, total: 100, balanceDue: 100 });
+    await expect(finance(db, user, request('invoice.save', { ...legacyData, discount: 0 }, { id: created.id, expectedVersion: created.version + 1 }))).rejects.toThrow('changed');
+    await finance(db, user, request('invoice.save', { ...legacyData, discount: 0 }, { id: created.id, expectedVersion: created.version }));
+    expect((await db.collection('invoices').doc(created.id).get()).data()).toMatchObject({ discount: 0, total: 150, balanceDue: 150 });
+  });
+  it('saves a discounted invoice and updates its balance after payment', async () => {
+    const contactId = `email-${crypto.randomUUID()}`;
+    await db.collection('contacts').doc(contactId).set({ firstName: 'Example' });
+    const created = await finance(db, user, request('invoice.save', { ...invoiceData(contactId), items: [{ description: 'Printer', qty: 1, rate: 50 }, { description: 'Documents', qty: 1, rate: 25 }, { description: 'App', qty: 1, rate: 50 }], discount: 50 }));
+    const invoice = (await db.collection('invoices').doc(created.id).get()).data();
+    expect(invoice).toMatchObject({ subtotal: 125, discount: 50, total: 75, balanceDue: 75 });
+    await finance(db, user, request('payment.save', paymentData(contactId, created.id, 25)));
+    expect((await db.collection('invoices').doc(created.id).get()).data()).toMatchObject({ subtotal: 125, discount: 50, total: 75, amountPaid: 25, balanceDue: 50 });
+  });
   it('keeps imported adjustments locked until a deliberate reconciliation', async () => {
     const contactId = `locked-${crypto.randomUUID()}`;
     await db.collection('contacts').doc(contactId).set({ firstName: 'Locked' });

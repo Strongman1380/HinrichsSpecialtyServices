@@ -90,48 +90,20 @@
         display: inline-flex;
         align-items: center;
         gap: 0.5rem;
-        background: rgba(245, 130, 32, 0.12);
-        border: 1px solid rgba(245, 130, 32, 0.3);
-        padding: 0.35rem 1rem;
-        border-radius: 100px;
         font-size: 0.78rem;
         font-weight: 600;
         letter-spacing: 0.08em;
         text-transform: uppercase;
-        color: #f58220;
+        color: var(--orange-light);
         margin-bottom: 1.25rem;
       }
-      .hero-eyebrow .dot {
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background: #f58220;
-        animation: pulse-dot 2s infinite;
-      }
-      @keyframes pulse-dot {
-        0%,
-        100% {
-          opacity: 1;
-          transform: scale(1);
-        }
-        50% {
-          opacity: 0.5;
-          transform: scale(1.4);
-        }
-      }
       .services-hero h1 {
-        font-size: clamp(2.5rem, 5vw, 4rem);
-        font-weight: 900;
-        line-height: 1.05;
+        font-size: var(--text-title);
+        font-weight: 700;
+        line-height: 1.12;
         letter-spacing: -0.03em;
         color: #fff;
         margin-bottom: 1.25rem;
-      }
-      .services-hero h1 .gradient-text {
-        background: linear-gradient(135deg, #3ba6ff, #60bfff, #f58220);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
       }
       .services-hero p {
         font-size: 1.15rem;
@@ -144,36 +116,6 @@
         gap: 1rem;
         margin-top: 2rem;
         flex-wrap: wrap;
-      }
-      .btn-hero {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        padding: 0.85rem 1.75rem;
-        border-radius: 10px;
-        font-weight: 700;
-        font-size: 0.92rem;
-        text-decoration: none;
-        transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-      }
-      .btn-hero-primary {
-        background: linear-gradient(135deg, #f58220, #e06b10);
-        color: #fff;
-        box-shadow: 0 4px 20px rgba(245, 130, 32, 0.3);
-      }
-      .btn-hero-primary:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 30px rgba(245, 130, 32, 0.4);
-      }
-      .btn-hero-outline {
-        background: transparent;
-        color: rgba(255, 255, 255, 0.85);
-        border: 1px solid rgba(255, 255, 255, 0.25);
-      }
-      .btn-hero-outline:hover {
-        background: rgba(255, 255, 255, 0.08);
-        border-color: rgba(255, 255, 255, 0.5);
-        transform: translateY(-2px);
       }
 
       /* ── Section helpers (dark, matched to the site system) ── */
@@ -199,7 +141,7 @@
       }
       .section-title {
         font-size: clamp(1.75rem, 3vw, 2.5rem);
-        font-weight: 800;
+        font-weight: 700;
         color: #f0f4ff;
         letter-spacing: -0.02em;
         margin-bottom: 0.5rem;
@@ -422,7 +364,7 @@
       }
       .request-info h2 {
         font-size: clamp(1.75rem, 3vw, 2.25rem);
-        font-weight: 800;
+        font-weight: 700;
         color: #f8fbff;
         letter-spacing: -0.02em;
         margin-bottom: 1rem;
@@ -546,7 +488,7 @@
         padding: 0.75rem 1rem;
         color: #f8fbff;
         font-size: 0.9rem;
-        font-family: "Inter", sans-serif;
+        font-family: var(--font-family);
         transition: all 0.2s;
       }
       .form-group input:focus,
@@ -644,34 +586,6 @@
       }
 
       /* Submit */
-      .btn-submit {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0.5rem;
-        width: 100%;
-        padding: 1rem 2rem;
-        background: linear-gradient(135deg, #f58220, #e06b10);
-        color: #fff;
-        border: none;
-        border-radius: 12px;
-        font-weight: 700;
-        font-size: 1rem;
-        font-family: "Inter", sans-serif;
-        cursor: pointer;
-        transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-        box-shadow: 0 4px 20px rgba(245, 130, 32, 0.25);
-      }
-      .btn-submit:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 30px rgba(245, 130, 32, 0.35);
-      }
-      .btn-submit:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-        transform: none;
-        box-shadow: none;
-      }
       .form-note {
         text-align: center;
         font-size: 0.78rem;
@@ -753,10 +667,6 @@
         }
         .hero-cta-row {
           flex-direction: column;
-        }
-        .hero-cta-row .btn-hero {
-          text-align: center;
-          justify-content: center;
         }
       }
     </style>
@@ -919,8 +829,8 @@
               Website Care + Build gives your organization a dependable site, ongoing support, and clear monthly capacity for $150 per month.
             </p>
             <div class="hero-cta-row">
-              <a href="#request" class="btn-hero btn-hero-primary">See the Monthly Plan</a>
-              <a href="tel:4027592210" class="btn-hero btn-hero-outline">Call (402) 759-2210</a>
+              <a href="#request" class="btn btn-primary">See the Monthly Plan</a>
+              <a href="tel:4027592210" class="btn btn-outline">Call (402) 759-2210</a>
             </div>
           </div>
         </div>
@@ -937,6 +847,19 @@
           </p>
 
           <div class="services-grid">
+<div class="service-card wide" data-accent="blue" id="in-person-tech-support">
+<h3>In-Person Technology Support</h3>
+<p class="card-desc">Need a printer connected or a phone app working? Brandon helps households and small businesses with everyday technology, with patient, one-on-one guidance.</p>
+<p class="card-desc">Bring a few questions or problems to the same visit. We'll discuss the cost, including any travel or materials, before proceeding.</p>
+<div class="card-features">
+<span class="card-tag">Printer setup and troubleshooting</span>
+<span class="card-tag">Wi-Fi and device connections</span>
+<span class="card-tag">Documents and submissions</span>
+<span class="card-tag">Apps and photo uploads</span>
+</div>
+<p class="card-desc">Help can include setting up apps such as Microsoft Power Apps when you have the necessary account access. Local visits and travel elsewhere in Nebraska are available by arrangement. Contact us to discuss your location and what you need.</p>
+<a href="#request">Ask about a visit</a>
+</div>
             <div class="service-card wide" data-accent="blue" id="website">
               <div class="card-icon">🌐</div>
               <h3>Website Design &amp; Development</h3>
@@ -1123,7 +1046,8 @@
           <div class="request-layout">
             <div class="request-info">
               <div class="section-label">Get Started</div>
-              <h2><span class="accent">$150 per month.</span> No build fee.</h2>
+<h2>Tell us what you need.</h2>
+<p>For in-person technology help, select the service below and tell us your location and what needs attention. We'll discuss pricing in advance.</p>
               <p>
                 Website Care + Build includes up to five hours each month for the build, hosting, maintenance, security updates, routine content updates, basic SEO, and Search Console monitoring.
               </p>
@@ -1310,6 +1234,10 @@
                     </label>
                   </div>
                   <div class="check-item">
+<input type="checkbox" id="svc-in-person" name="services" value="In-Person Technology Support" />
+<label for="svc-in-person"><span class="check-box"><svg viewBox="0 0 12 10" fill="none"><path d="M1 5l3.5 3.5L11 1" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></span> In-Person Technology Support</label>
+</div>
+<div class="check-item">
                     <input type="checkbox" id="svc-consult" name="services" value="Technology Consultation" />
                     <label for="svc-consult">
                       <span class="check-box"
@@ -1386,7 +1314,7 @@
                 </div>
 
                 <label class="service-consent"><input type="checkbox" name="privacy" required /> I agree to the <a href="privacy.html">privacy policy</a> and consent to being contacted about this request.</label>
-                <button type="submit" class="btn-submit" id="submitRequestBtn">
+                <button type="submit" class="btn btn-primary btn-block" id="submitRequestBtn">
                   Send Service Request
                   <svg
                     width="18"
@@ -1489,7 +1417,7 @@
 
       <section class="portfolio-teaser" aria-labelledby="portfolio-teaser-title">
         <div class="portfolio-shell portfolio-teaser-layout">
-          <div><p class="portfolio-kicker">Selected website work</p><h2 id="portfolio-teaser-title">Different businesses.<br>Distinct websites.</h2><p>Explore websites for local businesses, care providers, and community organizations.</p><a class="portfolio-action" href="portfolio.html">Explore the portfolio <span aria-hidden="true">↗</span></a></div>
+          <div><p class="portfolio-kicker">Selected website work</p><h2 id="portfolio-teaser-title">Different businesses.<br>Distinct websites.</h2><p>Explore websites for local businesses, care providers, and community organizations.</p><a class="btn btn-outline" href="portfolio.html">Explore the portfolio <span aria-hidden="true">↗</span></a></div>
           <a class="portfolio-teaser-image" href="portfolio.html" aria-label="Explore the website portfolio"><img src="images/portfolio/general-exteriors.webp" width="1200" height="675" loading="lazy" decoding="async" alt="General Exteriors website with bold typography and a gold estimate button"></a>
         </div>
       </section>

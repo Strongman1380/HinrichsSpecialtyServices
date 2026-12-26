@@ -1,8 +1,9 @@
 const { onRequest } = require('firebase-functions/v2/https');
 const { setGlobalOptions } = require('firebase-functions/v2');
-const { initializeApp } = require('firebase-admin/app');
+const { defineSecret } = require('firebase-functions/params');
+const admin = require('firebase-admin');
 
-initializeApp();
+admin.initializeApp();
 
 const aiSurveyHandler = require('./handlers/ai-survey');
 const createLeadHandler = require('./handlers/create-lead');
@@ -34,6 +35,7 @@ function run(handler) {
 const publicOptions = {
   invoker: 'public',
 };
+const stripeOptions = { ...publicOptions, secrets: [defineSecret('STRIPE_SECRET_KEY')] };
 
 exports.aiSurvey = onRequest(publicOptions, run(aiSurveyHandler));
 exports.createLead = onRequest(publicOptions, run(createLeadHandler));
@@ -43,4 +45,6 @@ exports.chat = onRequest(publicOptions, run(chatHandler));
 exports.submitSurvey = onRequest(publicOptions, run(submitSurveyHandler));
 exports.summary = onRequest(publicOptions, run(require("./handlers/summary")));
 exports.operations = onRequest(publicOptions, run(require("./handlers/operations")));
-exports.finance = onRequest(publicOptions, run(require('./handlers/finance')));
+exports.finance = onRequest(stripeOptions, run(require('./handlers/finance')));
+exports.invoiceCheckout = onRequest(stripeOptions, run(require('./handlers/invoice-checkout')));
+exports.invoicePaymentSettings = onRequest(publicOptions, run(require('./handlers/invoice-payment-settings')));

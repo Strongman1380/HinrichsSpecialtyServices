@@ -1,4 +1,5 @@
-import { CheckCircle2, Settings, ShieldCheck } from "lucide-react";
+import { Settings, ShieldCheck } from "lucide-react";
+import InvoicePaymentSettings from "../components/InvoicePaymentSettings";
 
 const environment = [
   ["VITE_FIREBASE_*", "Firebase web application configuration"],
@@ -6,6 +7,8 @@ const environment = [
   ["SENDGRID_API_KEY", "Invoice and campaign email delivery when enabled"],
   ["SENDGRID_FROM_EMAIL", "Verified email sender"],
   ["SENDGRID_FROM_NAME", "Name displayed on outgoing email"],
+  ["INVOICE_PAYMENT_ORIGIN", "HTTPS origin for invoice payment links"],
+  ["STRIPE_SECRET_KEY", "Stripe API credentials stored in Firebase Secret Manager"],
   ["ALLOWED_ORIGIN", "Comma-separated production and local origins"],
 ];
 
@@ -18,14 +21,7 @@ export default function SettingsPage() {
         <p className="mt-1 text-slate-500">Operational settings are stored securely in Firebase and the deployment environment.</p>
       </header>
 
-      <section className="card-dark rounded-xl p-6">
-        <h2 className="mb-2 font-semibold text-slate-800">Manual payment policy</h2>
-        <p className="text-sm leading-6 text-slate-500">Invoices use a manual payment workflow. Record payments in the Payments section after receiving Venmo, Cash App, Zelle, check, wire, cash, or another agreed method.</p>
-        <div className="mt-4 flex gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
-          <CheckCircle2 size={20} className="shrink-0" />
-          <p>Invoices show accepted methods but never publish private account handles or banking instructions. Confirm those details directly with each client.</p>
-        </div>
-      </section>
+      <InvoicePaymentSettings />
 
       <section className="card-dark rounded-xl p-6">
         <div className="mb-4 flex items-center gap-2"><ShieldCheck size={18} className="text-blue-600" /><h2 className="font-semibold text-slate-800">Required environment variables</h2></div>
@@ -40,7 +36,7 @@ export default function SettingsPage() {
       </section>
 
       <section className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm leading-6 text-amber-900">
-        Never paste secret keys, payment handles, account numbers, or passwords into Firestore records or client-visible fields.
+        Store secret keys and passwords in the deployment environment. Share private banking instructions directly with customers.
       </section>
     </div>
   );

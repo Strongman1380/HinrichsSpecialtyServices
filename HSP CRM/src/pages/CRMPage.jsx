@@ -8,6 +8,7 @@ import {
 } from 'firebase/firestore'
 import { db, isFirebaseConfigured } from '../firebase'
 import { createPaymentRecord, archivePaymentRecord } from '../payment-service'
+import { PAYMENT_METHODS, paymentMethodLabel } from '../payment-utils'
 import NotConfigured from '../components/NotConfigured'
 import {
   Users, Plus, Search, X, Phone, Mail, Building2,
@@ -31,15 +32,6 @@ const NOTE_TYPES = [
   { value: 'meeting', label: 'Meeting', icon: Calendar },
 ]
 
-const PAYMENT_METHODS = [
-  { value: 'venmo', label: 'Venmo' },
-  { value: 'cash-app', label: 'Cash App' },
-  { value: 'check', label: 'Check' },
-  { value: 'wire', label: 'Wire transfer' },
-  { value: 'zelle', label: 'Zelle' },
-  { value: 'cash', label: 'Cash' },
-  { value: 'other', label: 'Other' },
-]
 
 function statusBadge(status) {
   const s = STATUSES.find(x => x.value === status)
@@ -379,7 +371,7 @@ function ContactPanel({ contact, onClose, onEdit, onDelete }) {
               <div>
                 <label className="block text-xs text-slate-500 mb-1">Method *</label>
                 <select className={`${inputCls} cursor-pointer`} value={paymentForm.method} onChange={e => setPaymentForm(f => ({ ...f, method: e.target.value }))}>
-                  {PAYMENT_METHODS.map(method => <option key={method.value} value={method.value}>{method.label}</option>)}
+                  {PAYMENT_METHODS.filter(method => method.value !== 'stripe').map(method => <option key={method.value} value={method.value}>{method.label}</option>)}
                 </select>
               </div>
               <div>
@@ -401,7 +393,7 @@ function ContactPanel({ contact, onClose, onEdit, onDelete }) {
         {payments.length > 0 ? (
           <div className="mt-2 space-y-1.5 max-h-36 overflow-y-auto">
             {payments.map(payment => {
-              const method = PAYMENT_METHODS.find(item => item.value === payment.method)?.label || payment.method || 'Other'
+              const method = paymentMethodLabel(payment.method)
               return (
                 <div key={payment.id} className="group flex items-center gap-2 p-2 rounded-lg bg-slate-50 border border-slate-100">
                   <div className="flex-1 min-w-0">

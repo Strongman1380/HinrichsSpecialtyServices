@@ -7,12 +7,23 @@ export const PUBLIC_PAGES = [
   { file: 'digital-solutions.html', href: 'digital-solutions.html', label: 'Digital Solutions', nav: true, footer: 'Services', priority: '0.95' },
   { file: 'portfolio.html', href: 'portfolio.html', label: 'Portfolio', nav: true, footer: 'Services', priority: '0.85' },
   { file: 'virtual-assistance.html', href: 'virtual-assistance.html', label: 'Virtual Assistant', nav: true, footer: 'Services', priority: '0.85' },
+  { file: 'grant-writing.html', href: 'grant-writing.html', label: 'Grant Writing', nav: true, footer: 'Services', priority: '0.85' },
+  { file: 'security.html', href: 'security.html', label: 'Security', nav: true, footer: 'Services', priority: '0.85' },
   { file: 'contact.html', href: 'contact.html', label: 'Contact', nav: true, footer: 'Explore', priority: '0.85' },
   { file: 'links.html', href: 'links.html', label: 'Links', footer: 'Explore', priority: '0.40' },
   { file: 'terms.html', href: 'terms.html', label: 'Terms of Service', footer: 'Legal', priority: '0.20' },
   { file: 'privacy.html', href: 'privacy.html', label: 'Privacy Policy', footer: 'Legal', priority: '0.20' },
   { file: 'data-deletion.html', href: 'data-deletion.html', label: 'Data Deletion Policy', footer: 'Legal', priority: '0.20' },
   { file: 'success.html', href: 'success.html', label: 'Message Received', indexable: false },
+];
+
+// Header order references the inventory; URLs remain defined in one place.
+export const PUBLIC_NAVIGATION = [
+  { file: 'index.html' },
+  { label: 'Services', files: ['digital-solutions.html', 'virtual-assistance.html', 'grant-writing.html', 'security.html'] },
+  { file: 'portfolio.html' },
+  { file: 'our-story.html' },
+  { file: 'contact.html' },
 ];
 
 export const publicPageInputs = Object.fromEntries(PUBLIC_PAGES.map(page => [

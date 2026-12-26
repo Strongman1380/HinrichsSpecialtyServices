@@ -74,7 +74,7 @@ function saveEnrollmentData(formData) {
 
 // Handle form submission
 document.addEventListener('DOMContentLoaded', async function() {
-    // Initialize Firebase/Firestore for enrollment storage and CRM sync.
+
     if (typeof window.initializeFirebase === 'function') {
         window.initializeFirebase();
     } else {

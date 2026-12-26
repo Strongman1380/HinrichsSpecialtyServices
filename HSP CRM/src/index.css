@@ -24,7 +24,7 @@
 @media (max-width: 640px) { .client-workspace form { display: grid; } .client-workspace button { width: auto; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 
-/* ── HSST Design System — matched to hsp-crm.web.app ── */
+/* ── HSST Design System, matched to hsp-crm.web.app ── */
 
 body {
   background: linear-gradient(160deg, #f1f5f9, #fff 50%, #f8fafc);
@@ -75,7 +75,7 @@ body {
     box-shadow: 0 0 14px rgba(245, 130, 32, 0.2), 0 0 28px rgba(245, 130, 32, 0.08);
   }
 
-  /* ── Card: matches HSST .panel — glass white + blur + gradient top stripe ── */
+  /* ── Card: matches HSST .panel, glass white + blur + gradient top stripe ── */
   .card-dark {
     background: rgba(255, 255, 255, 0.6);
     backdrop-filter: blur(20px) saturate(180%);
@@ -107,7 +107,7 @@ body {
     opacity: 1;
   }
 
-  /* ── Buttons: matches HSST .btn — pill shape, blue gradient ── */
+  /* ── Buttons: matches HSST .btn, pill shape, blue gradient ── */
   .btn-green {
     background: linear-gradient(135deg, #1a78e6, #132e54);
     box-shadow: 0 4px 12px rgba(26, 120, 230, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.15);

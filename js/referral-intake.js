@@ -1,6 +1,6 @@
 // Referral Intake Form Logic
 document.addEventListener('DOMContentLoaded', () => {
-    // Initialize Firebase/Firestore for referral storage and CRM sync.
+
     if (typeof window.initializeFirebase === 'function') {
         window.initializeFirebase();
     } else {

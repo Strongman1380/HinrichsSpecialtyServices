@@ -270,7 +270,7 @@ export function checkColorContrast(foreground, background) {
   };
 }
 
-// Initialize all accessibility enhancements
+
 export function initAccessibility() {
   createSkipLink();
   ensureMainLandmark();

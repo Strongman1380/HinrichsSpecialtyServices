@@ -20,6 +20,16 @@ export async function filesUnder(root, prefix = '') {
   }
   return result.sort();
 }
+export async function directoriesUnder(root, prefix = '') {
+  const result = [];
+  for (const item of await fs.readdir(path.join(root, prefix), { withFileTypes: true })) {
+    const name = safePath(prefix ? `${prefix}/${item.name}` : item.name);
+    if (item.isSymbolicLink()) throw new Error(`Symlinks are not release files: ${name}`);
+    if (item.isDirectory()) result.push(name, ...await directoriesUnder(root, name));
+    else if (!item.isFile()) throw new Error(`Unknown release file type: ${name}`);
+  }
+  return result.sort();
+}
 export async function makeManifest(root, metadata = {}) {
   const files = {};
   for (const name of await filesUnder(root)) {
@@ -27,13 +37,19 @@ export async function makeManifest(root, metadata = {}) {
     const bytes = await fs.readFile(path.join(root, name));
     files[name] = { bytes: bytes.length, sha256: digest(bytes) };
   }
-  const manifest = { schema: 1, ...metadata, files };
+  const manifest = { schema: 1, ...metadata, ...(metadata.backup ? { directories: await directoriesUnder(root) } : {}), files };
   await fs.writeFile(path.join(root, 'release-manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   return manifest;
 }
 export async function validateManifest(root) {
   const manifest = JSON.parse(await fs.readFile(path.join(root, 'release-manifest.json'), 'utf8'));
   if (manifest.schema !== 1 || !manifest.files || typeof manifest.files !== 'object') throw new Error('Invalid release manifest');
+  if (manifest.backup) {
+    if (!Array.isArray(manifest.directories) || manifest.directories.some(name => typeof name !== 'string')) throw new Error('Backup directory inventory is required.');
+    if (!manifest.files['previous-release-manifest.json']) throw new Error('Backup original release manifest is required.');
+    for (const name of manifest.directories) safePath(name);
+    if (JSON.stringify(manifest.directories) !== JSON.stringify(await directoriesUnder(root))) throw new Error('Backup directory inventory mismatch.');
+  }
   for (const [name, expected] of Object.entries(manifest.files)) {
     const bytes = await fs.readFile(path.join(root, safePath(name)));
     if (bytes.length !== expected.bytes || digest(bytes) !== expected.sha256) throw new Error(`Artifact hash mismatch: ${name}`);

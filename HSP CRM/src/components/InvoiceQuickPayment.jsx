@@ -86,8 +86,8 @@ export default function InvoiceQuickPayment({ invoice, targetStatus, onClose, on
           <label className="grid gap-1 text-sm font-medium text-slate-700">Method
             <select className={inputClass} value={method} onChange={event => setMethod(event.target.value)}>{PAYMENT_METHODS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
           </label>
-          <label className="grid gap-1 text-sm font-medium text-slate-700">Reference or confirmation
-            <input className={inputClass} maxLength={200} value={reference} onChange={event => setReference(event.target.value)} />
+          <label className="grid gap-1 text-sm font-medium text-slate-700">{method === "stripe" ? "Stripe Checkout Session ID" : "Reference or confirmation"}
+            <input className={inputClass} maxLength={200} required={method === "stripe"} value={reference} onChange={event => setReference(event.target.value)} />
           </label>
           <label className="grid gap-1 text-sm font-medium text-slate-700 sm:col-span-2">Notes
             <textarea className={inputClass} maxLength={2000} value={notes} onChange={event => setNotes(event.target.value)} />

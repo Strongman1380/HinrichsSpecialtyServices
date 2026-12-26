@@ -1,9 +1,25 @@
 import { createRequire } from 'node:module';
 import { describe, it, expect } from 'vitest';
+import { invoiceTotals } from '../../HSP CRM/src/invoice-calculations';
 const require = createRequire(import.meta.url);
 const { paymentState, invoiceFields, paymentFields } = require('../../HSP CRM/functions/handlers/finance-model');
 const { servicePeriod, timeFields } = require('../../HSP CRM/functions/handlers/operations-model');
 describe('financial invariants', () => {
+  it('calculates a courtesy discount before tax and rejects an excessive discount', () => {
+    const invoice = { clientName: 'Client', issueDate: '2026-12-24', dueDate: '2027-01-07', items: [{ description: 'Printer', rate: 50 }, { description: 'Documents', rate: 25 }, { description: 'App setup', rate: 50 }], discount: 50, taxPct: 0 };
+    expect(invoiceFields(invoice)).toMatchObject({ subtotal: 125, discount: 50, tax: 0, total: 75, totalCents: 7500 });
+    expect(invoiceFields({ ...invoice, taxPct: 10 })).toMatchObject({ tax: 7.5, total: 82.5 });
+    expect(() => invoiceFields({ ...invoice, discount: 126 })).toThrow('Discount cannot exceed subtotal.');
+    expect(() => invoiceFields({ ...invoice, discount: -1 })).toThrow();
+    expect(() => invoiceFields({ ...invoice, discount: null })).toThrow('Discount must be a valid amount');
+    const { discount, ...legacyInvoice } = invoice;
+    expect(invoiceFields(legacyInvoice)).toMatchObject({ subtotal: 125, discount: 0, total: 125 });
+  });
+  it('matches server cent rounding for discounted taxable invoices', () => {
+    const invoice = { clientName: 'Client', issueDate: '2026-12-24', dueDate: '2027-01-07', items: [{ description: 'Work', rate: 0.06, qty: 1 }], discount: 0.01, taxPct: 10 };
+    expect(invoiceTotals(invoice.items, invoice.taxPct, invoice.discount)).toMatchObject({ subtotal: 0.06, discount: 0.01, tax: 0.01, total: 0.06 });
+    expect(invoiceFields(invoice)).toMatchObject(invoiceTotals(invoice.items, invoice.taxPct, invoice.discount));
+  });
   it('preserves overpayments and recalculates a reversal without losing money', () => {
     expect(paymentState(15000, 20000)).toMatchObject({ amountPaid: 200, creditAmount: 50, balanceDue: 0 });
     expect(paymentState(15000, 10000)).toMatchObject({ amountPaid: 100, creditAmount: 0, balanceDue: 50 });

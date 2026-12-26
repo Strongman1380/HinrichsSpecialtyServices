@@ -1,5 +1,5 @@
 // Firebase Configuration for HSST Website
-// Initialize Firebase once and export for use throughout the app
+
 
 const firebaseConfig = {
     apiKey: window.HSST_ENV?.FIREBASE_API_KEY || "",
@@ -11,7 +11,7 @@ const firebaseConfig = {
     measurementId: window.HSST_ENV?.FIREBASE_MEASUREMENT_ID || ""
 };
 
-// Initialize Firebase
+
 let app = null;
 let db = null;
 let auth = null;
@@ -33,7 +33,7 @@ function initializeFirebase() {
             return false;
         }
 
-        // Initialize Firebase app
+
         app = firebase.apps && firebase.apps.length
             ? firebase.app()
             : firebase.initializeApp(firebaseConfig);

@@ -5,7 +5,7 @@ import { JSDOM } from 'jsdom';
 import { PUBLIC_PAGES, SITE_ORIGIN } from '../src/scripts/site-pages.js';
 
 // Read-only artifact audit. The default includes CRM; --public-only is explicit.
-export function auditRelease(directory = 'dist', { publicOnly = false } = {}) {
+export function auditRelease(directory = 'dist', { publicOnly = false, pages = PUBLIC_PAGES } = {}) {
   const root = path.resolve(directory);
   const failures = [];
   const documents = new Map();
@@ -92,11 +92,11 @@ export function auditRelease(directory = 'dist', { publicOnly = false } = {}) {
       if (new Set(sitemapURLs).size !== sitemapURLs.length) fail('Duplicate sitemap URLs');
     } catch { fail('Invalid sitemap XML'); }
   }
-  const expectedURLs = PUBLIC_PAGES.filter(page => page.indexable !== false).map(page => SITE_ORIGIN + (page.canonical || '/' + page.file));
+  const expectedURLs = pages.filter(page => page.indexable !== false).map(page => SITE_ORIGIN + (page.canonical || '/' + page.file));
   for (const url of expectedURLs) if (!sitemapURLs.includes(url)) fail('Missing sitemap URL ' + url);
   for (const url of sitemapURLs) if (!expectedURLs.includes(url)) fail('Unexpected sitemap URL ' + url);
 
-  for (const page of PUBLIC_PAGES) {
+  for (const page of pages) {
     const file = path.join(root, page.file);
     const html = read(file);
     if (html === null) { fail('Missing public page ' + page.file); continue; }
@@ -107,7 +107,7 @@ export function auditRelease(directory = 'dist', { publicOnly = false } = {}) {
     for (const tag of ['html', 'head', 'body']) {
       if ((markup.match(new RegExp('<' + tag + '\\b', 'gi')) || []).length !== 1) fail(url.pathname + ': expected one ' + tag + ' element');
     }
-    for (const selector of ['title', 'link[rel="canonical"]', 'meta[name="description"]', 'h1', 'main', 'body > header.header', 'body > footer.footer']) {
+    for (const selector of ['head > title', 'link[rel="canonical"]', 'meta[name="description"]', 'h1', 'main', 'body > header.header', 'body > footer.footer']) {
       if (document.querySelectorAll(selector).length !== 1) fail(url.pathname + ': expected one ' + selector);
     }
     if (document.querySelector('link[rel="canonical"]')?.getAttribute('href') !== url.href) fail('Incorrect canonical: ' + url.pathname);
@@ -146,7 +146,7 @@ export function auditRelease(directory = 'dist', { publicOnly = false } = {}) {
       if (/demo-hsst|127\.0\.0\.1:9099/.test(read(path.join(assets, name)) || '')) fail('Emulator configuration in production CRM: ' + name);
     }
   }
-  return { pages: PUBLIC_PAGES.length, sitemapPages: sitemapURLs.length, references, structuredDataBlocks: structured, failures: [...new Set(failures)] };
+  return { pages: pages.length, sitemapPages: sitemapURLs.length, references, structuredDataBlocks: structured, failures: [...new Set(failures)] };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -11,7 +11,7 @@ const config = {
   }
 };
 
-// Initialize Google Analytics 4
+
 export function initGA4() {
   if (!/^G-[A-Z0-9]+$/.test(config.ga4.measurementId) || /X{3,}/.test(config.ga4.measurementId) || config.ga4.enabled) return;
 
@@ -21,7 +21,7 @@ export function initGA4() {
   script.src = `https://www.googletagmanager.com/gtag/js?id=${config.ga4.measurementId}`;
   document.head.appendChild(script);
 
-  // Initialize gtag
+
   window.dataLayer = window.dataLayer || [];
   function gtag() {
     window.dataLayer.push(arguments);
@@ -196,7 +196,7 @@ function getPagesViewed() {
   try { return Number(sessionStorage.getItem('pages_viewed')) || 0; } catch { return 0; }
 }
 
-// Initialize all analytics
+
 export function initAnalytics() {
   if (initialized) return;
   initialized = true;

@@ -14,6 +14,8 @@
       { "source": "/api/summary", "function": "summary" },
       { "source": "/api/operations", "function": "operations" },
       { "source": "/api/finance", "function": "finance" },
+      { "source": "/api/invoice-checkout", "function": "invoiceCheckout" },
+      { "source": "/api/invoice-payment-settings", "function": "invoicePaymentSettings" },
       { "source": "/api/ai-survey", "function": "aiSurvey" },
       { "source": "/api/chat", "function": "chat" },
       { "source": "/api/create-lead", "function": "createLead" },

@@ -16,6 +16,10 @@ if (origin === SITE_ORIGIN && PUBLIC_PAGES.some(({ file, indexable }) =>
   document.head.append(analyticsScript);
 }
 
+document.querySelectorAll('[data-footer-year]').forEach(year => {
+  year.textContent = String(new Date().getFullYear());
+});
+
 document.addEventListener("click", (event) => {
   const action = event.target.closest("a, button");
   if (!action) return;
