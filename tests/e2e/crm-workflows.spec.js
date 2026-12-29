@@ -304,3 +304,112 @@ test('rejects invalid rates, tax, and hourly time before saving', async ({ page 
   await expect(editor.getByRole('alert')).toContainText('Check hourly time');
 });
 test.afterAll(async () => { await db?.terminate(); await app?.delete(); });
+
+test('dashboard switches views and reorders live queues without moving records', async ({ page }) => {
+  const headings = page.locator('.lane-title h2');
+  await expect(headings).toHaveText(['Follow-ups due', 'Upcoming work', 'Service hours', 'Billing']);
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await page.getByRole('button', { name: /Move Upcoming work/ }).press('Enter');
+  await expect(headings.first()).toHaveText('Upcoming work');
+  await page.getByRole('button', { name: 'Board', exact: true }).click();
+  await page.getByRole('button', { name: /Move Upcoming work/ }).dragTo(headings.nth(1));
+  await expect(headings.first()).toHaveText('Follow-ups due');
+  await expect(page.getByRole('region', { name: 'Recent payments' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Overdue invoices' })).toBeVisible();
+});
+
+test('shares the mobile invoice PDF with embedded payment QR and leaves status alone', async ({ page }) => {
+  const { toDataURL } = requireFunctions('qrcode');
+  const url = 'https://venmo.com/u/example';
+  await db.collection('invoices').doc('workflow-pdf').set({
+    invoiceNumber: 'INV-PDF-TEST', clientName: 'Workflow Client', clientEmail: 'workflow@example.test',
+    contactId, accountingVersion: 2, version: 1, status: 'draft', createdAt: FieldValue.serverTimestamp(),
+    subtotal: 100, discount: 25, total: 75, balanceDue: 75,
+    items: [{ description: 'Web support', qty: 1, rate: 100 }],
+    paymentOptions: { preferred: 'venmo', methods: [{ id: 'venmo', label: 'Venmo', url, qr: await toDataURL(url, { width: 300 }) }] },
+  });
+  let sent = null;
+  await page.route('**/api/send-invoice', async route => {
+    const body = route.request().postDataJSON();
+    if (body.action === 'send') {
+      sent = body;
+      await route.fulfill({ json: { success: true } });
+    } else {
+      await route.fulfill({ json: { subject: 'Invoice INV-PDF-TEST from HSST', canSend: true } });
+    }
+  });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: ({ files }) => files.length === 1 });
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: async ({ files: [file], text }) => {
+        const raw = await file.text();
+        window.sharedInvoice = { text, name: file.name, type: file.type, pdf: raw.startsWith('%PDF-'), image: /\/Subtype \/Image\s*\/Width 300\b/.test(raw), link: raw.includes('https://venmo.com/u/example') };
+      },
+    });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(crmPath('/invoices'));
+  await page.route('**/api/invoice-payment-settings', route => {
+    expect(route.request().postDataJSON()).toMatchObject({ action: 'prepare', id: 'workflow-pdf' });
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.getByRole('button', { name: 'Print INV-PDF-TEST', exact: true }).click();
+  const print = page.getByRole('dialog', { name: 'Print invoice PDF' });
+  const href = await print.getByRole('link', { name: 'Open PDF' }).getAttribute('href');
+  const printPdf = await page.evaluate(async url => {
+    const response = await fetch(url);
+    return { type: response.headers.get('content-type'), body: await response.text() };
+  }, href);
+  expect(printPdf.type).toBe('application/pdf');
+  expect(printPdf.body).toMatch(/\/Subtype \/Image\s*\/Width 300\b/);
+  expect(printPdf.body).toContain(url);
+  await print.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: /Prepare email.*INV-PDF-TEST/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Email invoice PDF' });
+  await expect(dialog).toContainText('workflow@example.test');
+  const draft = dialog.getByRole('link', { name: 'Open email draft' });
+  await expect(draft).toHaveAttribute('href', /^mailto:workflow@example.test\?/);
+  const draftBody = new URL(await draft.getAttribute('href')).searchParams.get('body');
+  expect(draftBody).toContain('Hi Workflow Client,');
+  expect(draftBody).toContain('I’ve attached invoice INV-PDF-TEST.');
+  expect(draftBody).toContain('If you have any questions, just reply to this email.');
+  expect(draftBody).toContain('Thanks,\nBrandon\nHinrichs Specialty Services and Technology');
+  await dialog.getByRole('button', { name: 'Share PDF' }).click();
+  await expect.poll(() => page.evaluate(() => window.sharedInvoice)).toEqual({
+    text: draftBody, name: 'Invoice-INV-PDF-TEST.pdf', type: 'application/pdf', pdf: true, image: true, link: true,
+  });
+  const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Download PDF' }).click()]);
+  expect(download.suggestedFilename()).toBe('Invoice-INV-PDF-TEST.pdf');
+  expect(sent).toBeNull();
+  await dialog.getByRole('button', { name: 'Send invoice email' }).click();
+  await expect(dialog).toBeHidden();
+  expect(sent).toMatchObject({ action: 'send', invoiceId: 'workflow-pdf', version: 1, recipient: 'workflow@example.test' });
+  expect(Buffer.from(sent.pdf, 'base64').toString('latin1')).toContain('https://venmo.com/u/example');
+  expect((await db.collection('invoices').doc('workflow-pdf').get()).data().status).toBe('draft');
+});
+
+test('finds client profiles alphabetically and shows complete client billing', async ({ page }) => {
+  await db.collection('contacts').doc('billing-z').set({ firstName: 'Zoe', lastName: 'Billing' });
+  await db.collection('contacts').doc('billing-a').set({ firstName: 'Amelia', lastName: 'Billing' });
+  await db.collection('invoices').doc('billing-invoice').set({
+    invoiceNumber: 'INV-BILLING-TEST', clientName: 'Amelia Billing', clientId: 'billing-a',
+    accountingVersion: 2, status: 'partially_paid', total: 100, amountPaid: 35, balanceDue: 65,
+  });
+  await db.collection('payments').doc('billing-received').set({ contactId: 'billing-a', status: 'received', amount: 35 });
+  await db.collection('payments').doc('billing-pending').set({ contactId: 'billing-a', status: 'pending', amount: 20 });
+  await page.goto(crmPath('/invoices'));
+  await page.getByRole('searchbox', { name: 'Search clients or invoices' }).fill('billing');
+  const profiles = page.getByRole('region', { name: 'Find clients and invoices' }).getByRole('list');
+  await expect(profiles.getByRole('link')).toHaveText(['Amelia Billing', 'Zoe Billing']);
+  await page.getByLabel('Client order').selectOption('za');
+  await expect(profiles.getByRole('link')).toHaveText(['Zoe Billing', 'Amelia Billing']);
+  await profiles.getByRole('link', { name: 'Amelia Billing' }).click();
+  const totals = page.getByRole('region', { name: 'Client billing summary' });
+  await expect(totals).toContainText('Payments received$35.00');
+  await expect(totals).toContainText('Outstanding balance$65.00');
+  await expect(page.getByRole('region', { name: 'Invoices', exact: true })).toContainText('INV-BILLING-TEST');
+  await page.getByRole('link', { name: 'Manage this client’s invoices' }).click();
+  await expect(page.getByText('INV-BILLING-TEST', { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open client profile' })).toHaveAttribute('href', /\/clients\/billing-a$/);
+});

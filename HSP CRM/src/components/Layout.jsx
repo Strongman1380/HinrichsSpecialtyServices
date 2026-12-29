@@ -1,3 +1,4 @@
+import "../desk.css"
 import { NavLink, Outlet } from 'react-router-dom'
 import {
   LayoutDashboard, ClipboardList, Users, FileText,
@@ -33,7 +34,7 @@ function SidebarContent({ onNavClick }) {
         <HSSLogo size={36} />
         <div className="leading-tight">
           <p className="text-xs font-bold text-white tracking-widest uppercase">HSST</p>
-          <p className="text-[11px] text-white/50 leading-snug">Hinrichs Specialty<br />Services &amp; Technology</p>
+          <p className="text-[11px] text-white/80 leading-snug">Hinrichs Specialty<br />Services &amp; Technology</p>
         </div>
       </div>
 
@@ -76,25 +77,24 @@ export default function Layout() {
   useDialog(() => setMobileOpen(false), mobileOpen)
 
   return (
-    <div className="flex h-dvh min-w-0 bg-[#f8fafc]">
+    <div className="desk flex h-dvh min-w-0">
 
       <aside
-        className="hidden md:flex flex-col w-56 shrink-0 border-r border-blue-900/10"
-        style={{ background: 'linear-gradient(180deg, #132e54 0%, #0a1f3a 100%)' }}
+        className="ledger hidden md:flex overflow-y-auto flex-col w-56 shrink-0 border-r border-blue-900/10"
       >
         <SidebarContent />
       </aside>
 
       {/* Mobile top bar */}
       <div
-        className="md:hidden fixed top-0 left-0 right-0 z-30 flex items-center justify-between px-4 py-2.5 border-b border-blue-900/10"
-        style={{ background: 'linear-gradient(135deg, #132e54 0%, #0a1f3a 100%)' }}
+        role="banner"
+        className="ledger md:hidden fixed top-0 left-0 right-0 z-30 flex items-center justify-between px-4 py-2.5 border-b border-blue-900/10"
       >
         <div className="flex items-center gap-2.5">
           <HSSLogo size={30} />
           <div>
             <p className="text-[10px] font-bold text-white tracking-widest uppercase leading-none">HSST</p>
-            <p className="text-[10px] text-white/50 leading-none mt-0.5">Platform</p>
+            <p className="text-[10px] text-white/80 leading-none mt-0.5">Platform</p>
           </div>
         </div>
         <button aria-label="Open navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)} className="min-h-11 min-w-11 p-1.5 text-white/60 hover:text-white">
@@ -107,8 +107,7 @@ export default function Layout() {
         <div role="dialog" aria-modal="true" aria-label="Navigation" className="md:hidden fixed inset-0 z-40 flex">
           <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
           <aside
-            className="relative flex flex-col w-60 max-w-full overflow-y-auto border-r border-blue-900/10"
-            style={{ background: 'linear-gradient(180deg, #132e54 0%, #0a1f3a 100%)' }}
+            className="ledger relative flex flex-col w-72 max-w-full overflow-y-auto border-r border-blue-900/10"
           >
             <button
               aria-label="Close navigation" onClick={() => setMobileOpen(false)}

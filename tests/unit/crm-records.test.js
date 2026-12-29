@@ -11,10 +11,17 @@ vi.mock('firebase/firestore', () => ({
   limit: value => ({ kind: 'limit', value }),
   where: (...value) => ({ kind: 'where', value }), or: (...value) => ({ kind: 'or', value }),
   query: (root, ...constraints) => ({ ...root, constraints }),
-  onSnapshot: (query, next, error) => { const unsubscribe = vi.fn(); subscriptions.push({ query, next, error, unsubscribe }); return unsubscribe; },
+  onSnapshot: (query, optionsOrNext, nextOrError, onError) => {
+    const unsubscribe = vi.fn();
+    const hasOptions = typeof optionsOrNext !== 'function';
+    const next = hasOptions ? nextOrError : optionsOrNext;
+    const error = hasOptions ? onError : nextOrError;
+    subscriptions.push({ query, next, error, unsubscribe });
+    return unsubscribe;
+  },
 }));
 import { useRecords, describeActivity, activityTime, localDate, billingPeriod } from '../../HSP CRM/src/records';
-const snapshot = rows => ({ docs: rows.map(row => ({ id: row.id, data: () => row })) });
+const snapshot = rows => ({ metadata: { fromCache: false }, docs: rows.map(row => ({ id: row.id, data: () => row })) });
 let root, container, latest;
 function Probe(props) { latest = useRecords(props.name || 'tasks', props.contactId || 'one', { archived: props.archived ?? 'all' }); return null; }
 beforeEach(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; subscriptions.length = 0; container = document.createElement('div'); document.body.append(container); root = createRoot(container); });

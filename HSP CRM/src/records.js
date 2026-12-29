@@ -20,14 +20,14 @@ export function useRecords(name, contactId, { archived = 'all', enabled = true }
     // Activity is chronological before limiting; document IDs break timestamp ties.
     // Other collections use IDs so legacy rows without timestamps remain reachable.
     const ordering = name === 'activity' ? [orderBy('createdAt', 'desc'), orderBy(documentId(), 'desc')] : [orderBy(documentId())];
-    const unsubscribe = onSnapshot(query(root, ...constraints, ...ordering, limit(scan + 1)), snapshot => {
+    const unsubscribe = onSnapshot(query(root, ...constraints, ...ordering, limit(scan + 1)), { includeMetadataChanges: true }, snapshot => {
       if (!active) return;
       const eligible = snapshot.docs.map(d => ({ ...d.data(), publicId: d.data().id, id: d.id })).filter(row => archived === 'all' || Boolean(row.archivedAt) === archived);
       if (eligible.length <= size && snapshot.docs.length > scan) {
         setWindow({ key, size, scan: scan + 100 });
         return;
       }
-      setResult({ key, records: eligible.slice(0, size), loading: false, error: '', hasMore: eligible.length > size });
+      setResult({ key, records: eligible.slice(0, size), loading: false, error: '', hasMore: eligible.length > size, fromCache: snapshot.metadata.fromCache });
     }, () => { if (active) setResult({ key, records: [], loading: false, error: `${name} could not load. Retry when the connection is available.`, hasMore: false }); });
     return () => { active = false; unsubscribe(); };
   }, [name, contactId, archived, enabled, key, size, scan, retry]);

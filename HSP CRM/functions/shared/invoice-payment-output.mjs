@@ -22,7 +22,7 @@ function safePaymentUrl(value) {
   return "";
 }
 
-function paymentContent(invoice) {
+export function paymentContent(invoice) {
   const balance = Number(invoice.balanceDue ?? invoice.total ?? 0);
   if (invoice.archivedAt || ["paid", "void", "cancelled"].includes(invoice.status) || balance <= 0) return null;
   const balanceCents = Math.round(balance * 100);
@@ -100,4 +100,20 @@ export function invoicePaymentHtml(invoice, { email = false, preview = false } =
   }).join("");
   const memo = content.memo ? `<p style="margin:.6em 0 0;font-size:.9em">${escapeHtml(content.memo)}</p>` : "";
   return `<section class="invoice-payment">${heading}<div class="invoice-payment-methods">${methods}</div>${memo}</section>`;
+}
+
+export function invoiceEmailDraft(invoice) {
+  const name = String(invoice.clientName || "").trim();
+  const invoiceNumber = String(invoice.invoiceNumber || "").trim();
+  return {
+    subject: "Invoice " + invoiceNumber.replace(/[\r\n]+/g, " ").slice(0, 80) + " from HSST",
+    filename: "Invoice-" + invoiceNumber.replace(/[^a-z0-9_-]+/gi, "-") + ".pdf",
+    text: [
+      name ? "Hi " + name + "," : "Hi there,",
+      "I’ve attached invoice " + invoiceNumber + "." +
+        (paymentContent(invoice) ? " You’ll find the payment options on the invoice." : ""),
+      "If you have any questions, just reply to this email. I’m happy to help.",
+      "Thanks,\nBrandon\nHinrichs Specialty Services and Technology",
+    ].join("\n\n"),
+  };
 }

@@ -114,12 +114,14 @@ function readSettings(doc, origin) {
 const qrForUrl = url => QRCode.toDataURL(url, { width: 300, margin: 4, errorCorrectionLevel: 'M' });
 function invoiceDisposition(invoice) {
   if (!invoice || invoice.accountingVersion !== 2) return 'legacy';
-  if (invoice.archivedAt || invoice.status === 'paid' || !(Number(invoice.balanceDue) > 0)) return 'closed';
+  if (invoice.archivedAt || ['paid', 'void', 'cancelled'].includes(invoice.status) || invoice.reconciliationRequired || !(Number(invoice.balanceDue) > 0)) return 'closed';
   if (invoice.paymentOptions) return 'prepared';
   if (invoice.paymentOptionsVersion === 1 || invoice.status === 'draft') return 'new';
-  return 'legacy';
+  return 'older';
 }
 
+const walletQr = method => ["venmo", "cash-app"].includes(method.id) && (method.qr || method.generateQr);
+const offersWalletQr = settings => settings.methods.some(method => walletQr(method) && method.enabled && method.verified && method.invoice);
 const offersStripe = settings => settings.methods.some(method => method.id === 'stripe' && method.enabled && method.verified && method.invoice);
 async function hasActiveContact(db, invoice, read) {
   const id = invoice.contactId || invoice.clientId;
@@ -140,6 +142,37 @@ async function paymentOptionsFor(settings, stripeUrl = '', includeStripe = false
   return { methods, preferred };
 }
 
+async function optionsForInvoice(settings, previous, stripeUrl, includeStripe) {
+  if (!previous) return paymentOptionsFor(settings, stripeUrl, includeStripe);
+  const saved = previous.methods || [];
+  const candidates = settings.methods.flatMap(method => {
+    if (method.id === "stripe") return includeStripe ? [method] : [];
+    if (!walletQr(method)) return [];
+    const existing = saved.find(option => option.id === method.id);
+    if (!existing) return [method];
+    if (existing.qr || !method.url) return [];
+    // Generate from the saved URL or the canonical URL for the saved handle.
+    const handle = String(existing.handle || "").replace(/^[@$]/, "");
+    const canonical = /^[a-z0-9_-]+$/i.test(handle) ? (method.id === "venmo"
+      ? "https://venmo.com/u/" + handle : "https://cash.app/$" + handle) : "";
+    if (method.url !== (existing.url || canonical)) return [];
+    return [{ ...method, qr: "", generateQr: true }];
+  });
+  const { methods: additions } = await paymentOptionsFor({ ...settings, methods: candidates }, stripeUrl, includeStripe);
+  if (!additions.length) return previous;
+  const updates = new Map(additions.map(method => [method.id, method]));
+  const methods = saved.map(method => {
+    const update = updates.get(method.id);
+    if (!update) return method;
+    updates.delete(method.id);
+    return { ...method, qr: update.qr, url: method.url || update.url };
+  });
+  const stripe = updates.get("stripe");
+  updates.delete("stripe");
+  return { ...previous, preferred: stripe ? "stripe" : previous.preferred || methods[0]?.id || additions[0].id,
+    methods: [...(stripe ? [stripe] : []), ...methods, ...updates.values()] };
+}
+
 async function prepareInvoicePaymentOptions(db, invoiceId, origin = publishedOrigin()) {
   if (typeof invoiceId !== 'string' || !idPattern.test(invoiceId)) fail('Invalid invoice identifier.');
   const reference = db.collection('invoices').doc(invoiceId);
@@ -147,14 +180,18 @@ async function prepareInvoicePaymentOptions(db, invoiceId, origin = publishedOri
     const invoice = (await transaction.get(reference)).data();
     if (!invoice) fail('Invoice no longer exists.');
     const disposition = invoiceDisposition(invoice);
-    if (disposition === 'prepared') return invoice.paymentOptions;
-    if (disposition !== 'new') return null;
+    if (disposition === 'closed' || disposition === 'legacy') return null;
+    const previous = invoice.paymentOptions;
+    const hasStripe = previous?.methods?.some(method => method.id === 'stripe');
     const settings = readSettings(await transaction.get(settingsRef(db)), origin);
-    const wantsStripe = offersStripe(settings) && stripeAmountDue(invoice) && await hasActiveContact(db, invoice, ref => transaction.get(ref));
+    const wantsStripe = !hasStripe && offersStripe(settings) && stripeAmountDue(invoice) && await hasActiveContact(db, invoice, ref => transaction.get(ref));
     if (wantsStripe && !origin) fail('Configure the published invoice checkout origin before preparing Stripe payment instructions.');
+    if (disposition === 'older' && !wantsStripe && !offersWalletQr(settings)) return null;
     const token = wantsStripe ? createToken() : '';
     const stripeUrl = token ? `${origin}/api/invoice-checkout#${token}` : '';
-    const paymentOptions = { ...await paymentOptionsFor(settings, stripeUrl, wantsStripe), issuedAt: new Date().toISOString() };
+    const options = await optionsForInvoice(settings, previous, stripeUrl, wantsStripe);
+    if (options === previous) return previous;
+    const paymentOptions = { ...options, issuedAt: previous?.issuedAt || new Date().toISOString() };
     if (token) {
       transaction.create(db.collection('_invoicePayLinks').doc(hashToken(token)), { invoiceId });
     }
@@ -169,19 +206,21 @@ async function execute(db, user, body, origin = publishedOrigin()) {
   if (action === 'get') return { settings: readSettings(await reference.get(), origin) };
   if (action === 'prepare') return { paymentOptions: await prepareInvoicePaymentOptions(db, id, origin) };
   if (action === 'preview') {
-    let invoice;
+    let invoice, disposition;
     if (id !== undefined) {
       if (typeof id !== 'string' || !idPattern.test(id)) fail('Invalid invoice identifier.');
       invoice = (await db.collection('invoices').doc(id).get()).data();
       if (!invoice) fail('Invoice no longer exists.');
-      const disposition = invoiceDisposition(invoice);
-      if (disposition === 'prepared') return { paymentOptions: invoice.paymentOptions };
-      if (disposition !== 'new') return { paymentOptions: null };
+      disposition = invoiceDisposition(invoice);
+      if (disposition === 'closed' || disposition === 'legacy') return { paymentOptions: null };
+
     }
     const settings = data === undefined ? readSettings(await reference.get(), origin) : normalizeSettings(data, origin);
-    const canPreviewStripe = !!origin && offersStripe(settings) &&
+    const hasStripe = invoice?.paymentOptions?.methods?.some(method => method.id === "stripe");
+    const canPreviewStripe = !hasStripe && !!origin && offersStripe(settings) &&
       (!invoice || (stripeAmountDue(invoice) && await hasActiveContact(db, invoice, ref => ref.get())));
-    return { paymentOptions: await paymentOptionsFor(settings, '', canPreviewStripe) };
+    if (disposition === 'older' && !canPreviewStripe && !offersWalletQr(settings)) return { paymentOptions: null };
+    return { paymentOptions: await optionsForInvoice(settings, invoice?.paymentOptions, '', canPreviewStripe) };
   }
   if (action !== 'save') fail('Unsupported payment settings operation.');
   if (typeof requestId !== 'string' || !idPattern.test(requestId) || !Number.isSafeInteger(expectedVersion)) fail('Reload payment settings before saving.');

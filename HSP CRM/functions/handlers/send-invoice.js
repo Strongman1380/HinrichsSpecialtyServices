@@ -1,3 +1,4 @@
+const { deliverInvoice } = require("./deliver-invoice");
 const { applyCors } = require("./cors");
 const { verifyAdmin } = require("./auth");
 const admin = require("firebase-admin");
@@ -16,7 +17,7 @@ function quantityLabel(item) {
   return `${hours ? `${hours}h ` : ""}${minutes ? `${minutes}m` : ""}`.trim() || "0h";
 }
 
-function createSendInvoiceHandler({ verifyAdminFn = verifyAdmin, firestore = () => admin.firestore(), prepareOptions = prepareInvoicePaymentOptions } = {}) {
+function createSendInvoiceHandler({ verifyAdminFn = verifyAdmin, firestore = () => admin.firestore(), prepareOptions = prepareInvoicePaymentOptions, fetchEmail = fetch, getApiKey = () => process.env.HSST_INVOICE_RESEND_KEY } = {}) {
 return async (req, res) => {
   const corsAllowed = applyCors(req, res);
   if (req.method === "OPTIONS") return corsAllowed ? res.status(204).end() : res.status(403).end();
@@ -25,9 +26,9 @@ return async (req, res) => {
 
   const administrator = await verifyAdminFn(req);
   if (!administrator.ok) return res.status(administrator.status).json({ error: administrator.error });
-  if (rejectOversizedJson(req, res, 4000)) return;
   const action = req.body?.action || "prepare";
-  if (action !== "prepare") return res.status(400).json({ error: "Unsupported invoice email action." });
+  if (rejectOversizedJson(req, res, action === "send" ? 2_800_000 : 4000)) return;
+  if (action !== "prepare" && action !== "send") return res.status(400).json({ error: "Unsupported invoice email action." });
 
   const invoiceId = String(req.body?.invoiceId || "").trim();
   if (!/^[\w-]{1,200}$/.test(invoiceId)) return res.status(400).json({ error: "Invoice ID required" });
@@ -39,6 +40,12 @@ return async (req, res) => {
   if (!Array.isArray(invoice.items)) return res.status(400).json({ error: "Invoice items are invalid" });
 
   if (invoice.accountingVersion !== 2) return res.status(409).json({ error: "Reconcile the legacy invoice before preparing an email." });
+  if (action === "send") {
+    if (!invoice.paymentOptions && invoice.status !== "paid" && Number(invoice.balanceDue ?? invoice.total) > 0 && (invoice.paymentOptionsVersion === 1 || invoice.status === "draft")) {
+      return res.status(409).json({ error: "Prepare the payment options before sending this invoice." });
+    }
+    return deliverInvoice({ invoice, invoiceId, body: req.body, res, fetchEmail, apiKey: getApiKey() });
+  }
   try {
     await prepareOptions(db, invoiceId);
     // Read ledger fields and the frozen instructions from the same document revision.
@@ -117,6 +124,7 @@ ${invoice.notes ? `<tr><td style="padding:22px 34px"><p style="margin:0 0 6px;fo
     emailText,
     subject,
     balanceDue,
+    canSend: Boolean(getApiKey()),
   });
 };
 }
