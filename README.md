@@ -156,6 +156,14 @@ To run locally for development:
 
 ## Customization
 
+### Website portfolio
+
+Run `npm run portfolio:refresh` with the Seagate drive mounted. The command updates the private discovery list at `~/.local/state/hsst-portfolio/discovery.json`. To scan a different location, pass `-- --source "/path/to/Websites"`.
+
+Review new candidates and check that the public homepage matches the local project before adding them to `content/portfolio.json`. Keep one stable ID per project. For an approved project with no verified live site, omit the URL. To add a screenshot, save a 1200 × 675 WebP as `images/portfolio/<id>.webp` and set `screenshot` to `true`. Set it to `false` when the project has no approved screenshot.
+
+Edit project copy in the catalog and rerun the refresh. The command regenerates the cards in `portfolio.html` from the catalog. `npm run build` checks that the cards are current and builds from local repo files. Only the refresh reads the external drive.
+
 ### Adding Images
 1. Add images to the `images/` folder
 2. Replace placeholder divs in HTML with `<img>` tags

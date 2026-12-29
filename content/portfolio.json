@@ -1,0 +1,90 @@
+[
+  {
+    "id": "general-exteriors",
+    "name": "General Exteriors",
+    "industry": "Construction & home services",
+    "description": "Roofing, siding, and exterior services, with project galleries and clear paths to request an estimate.",
+    "url": "https://general-exteriors-lincoln.web.app/",
+    "screenshot": true
+  },
+  {
+    "id": "renewed-horizon",
+    "name": "Renewed Horizon",
+    "industry": "Nonprofit & family services",
+    "description": "A welcoming home for foster care, family services, and opportunities to get involved.",
+    "url": "https://renewed-horizon.web.app/",
+    "screenshot": true
+  },
+  {
+    "id": "ab-lawn-pros",
+    "name": "AB Lawn Pros",
+    "industry": "Lawn care & landscaping",
+    "description": "A bold local business website that puts lawn care services and estimate requests within easy reach.",
+    "url": "https://ab-lawn-pros.web.app/",
+    "screenshot": true
+  },
+  {
+    "id": "privacy-fence",
+    "name": "Privacy Fence Construction",
+    "industry": "Construction & home services",
+    "description": "A fencing website pairing project photography with service details and a project cost calculator.",
+    "url": "https://privacy-fence-construction.web.app/",
+    "screenshot": true
+  },
+  {
+    "id": "lemke-michels",
+    "name": "Lemke-Michels Psychotherapy",
+    "industry": "Behavioral health",
+    "description": "A calm, readable introduction to the practice, its team, and counseling services in York, Nebraska.",
+    "url": "https://yorktherapists.web.app/",
+    "screenshot": true
+  },
+  {
+    "id": "coaching-with-michelle",
+    "name": "Coaching With Michelle",
+    "industry": "Coaching & personal development",
+    "description": "A personal brand website connecting visitors with coaching programs, a masterclass, and discovery calls.",
+    "url": "https://coaching-with-michelle.web.app/",
+    "screenshot": true
+  },
+  {
+    "id": "arcade-funcade",
+    "name": "Arcade Funcade",
+    "industry": "Entertainment",
+    "description": "A catalog for arcade games and pinball machines, with information on sales, rentals, and repairs.",
+    "url": "https://arcadefuncade.web.app/",
+    "screenshot": true
+  },
+  {
+    "id": "small-town-bookkeeping",
+    "name": "Small Town Bookkeeping",
+    "industry": "Professional services",
+    "description": "A Geneva bookkeeping site that explains services for local businesses and provides a way to request a consultation.",
+    "url": "https://small-town-bookkeeping-ne.web.app/",
+    "screenshot": true
+  },
+  {
+    "id": "sks-salon-spa",
+    "name": "SK’s Salon & Spa",
+    "industry": "Beauty & wellness",
+    "description": "A Geneva salon website with service information and a clear path to booking an appointment.",
+    "url": "https://sksalonspa.web.app/",
+    "screenshot": true
+  },
+  {
+    "id": "heartland-boys-home",
+    "name": "Heartland Boys Home",
+    "industry": "Nonprofit & family services",
+    "description": "A public website introducing the organization, its youth services, and ways to support its work.",
+    "url": "https://heartlandboyshomenebraska.org/",
+    "screenshot": true
+  },
+  {
+    "id": "hsst",
+    "name": "Hinrichs Specialty Services and Technology",
+    "industry": "Technology consulting",
+    "description": "Our own website brings technology consulting, website services, and business support together.",
+    "url": "https://www.hinrichsspecialtyservices.com/",
+    "screenshot": true
+  }
+]
