@@ -117,3 +117,71 @@ test('previews active links, freezes issued methods, and keeps legacy and closed
   assert.equal(await prepareInvoicePaymentOptions(db, 'older', origin), null);
   assert.equal(await prepareInvoicePaymentOptions(db, 'paid', origin), null);
 });
+
+test('adds one Stripe QR to an older unpaid invoice and preserves saved payment methods', async () => {
+  const saved = { id: 'cash-app', label: 'Cash App', handle: '$example' };
+  const db = fakeFirestore({
+    'contacts/active': {},
+    'invoices/older': { status: 'sent', accountingVersion: 2, balanceDue: 33.25, contactId: 'active' },
+    'invoices/prepared': { status: 'sent', accountingVersion: 2, balanceDue: 45, contactId: 'active', paymentOptions: { issuedAt: 'original', methods: [saved] } },
+    'invoices/unsafe': { status: 'sent', accountingVersion: 2, reconciliationRequired: true, balanceDue: 20, contactId: 'active' },
+    'invoices/legacy': { status: 'sent', balanceDue: 55, contactId: 'active' },
+    'invoices/void': { status: 'void', accountingVersion: 2, balanceDue: 60, contactId: 'active' },
+  });
+  db.values.set(config, visible(visible(await defaultSettings(db), 'stripe'), 'venmo'));
+  for (const id of ['older', 'prepared']) {
+    const prior = db.values.get('invoices/' + id);
+    const { paymentOptions: preview } = await execute(db, admin, { action: 'preview', id }, origin);
+    assert.equal(preview.methods[0].id, 'stripe');
+    assert.equal(preview.methods[0].url, '');
+    assert.deepEqual(db.values.get('invoices/' + id), prior);
+    const result = await prepareInvoicePaymentOptions(db, id, origin);
+    const [stripe, ...otherMethods] = result.methods;
+    assert.equal(result.preferred, 'stripe');
+    assert.equal(stripe.id, 'stripe');
+    assert.match(stripe.qr, /^data:image\/png;base64,/);
+    const token = new URL(stripe.url).hash.slice(1);
+    assert.match(token, tokenPattern);
+    assert.deepEqual(db.values.get('_invoicePayLinks/' + hashToken(token)), { invoiceId: id });
+    if (prior.paymentOptions) assert.deepEqual(otherMethods, prior.paymentOptions.methods);
+    else assert.deepEqual(otherMethods.map(method => method.id), ['venmo']);
+    if (prior.paymentOptions) assert.equal(result.issuedAt, 'original');
+    assert.deepEqual(db.values.get('invoices/' + id), { ...prior, paymentOptions: result });
+    assert.deepEqual(await prepareInvoicePaymentOptions(db, id, origin), result);
+  }
+  for (const id of ['unsafe', 'legacy', 'void']) assert.equal(await prepareInvoicePaymentOptions(db, id, origin), null);
+  assert.equal([...db.values.keys()].filter(key => key.startsWith('_invoicePayLinks/')).length, 2);
+});
+
+test('adds verified wallet QR codes to previously prepared invoices without reissuing Stripe', async () => {
+  const stripe = { id: 'stripe', url: 'https://billing.example.com/api/invoice-checkout#existing', qr: 'existing' };
+  const cash = { id: 'cash-app', handle: '$HSS1380' };
+  const previous = { issuedAt: 'original', preferred: 'stripe', methods: [stripe, cash] };
+  const invoice = { accountingVersion: 2, status: 'sent', balanceDue: 25, paymentOptions: previous };
+  const db = fakeFirestore({
+    'invoices/older': invoice,
+    'invoices/unsnapshotted': { accountingVersion: 2, status: 'sent', balanceDue: 40 },
+    'invoices/paid': { ...invoice, status: 'paid', balanceDue: 0 },
+    'invoices/handle-mismatch': { ...invoice, paymentOptions: { ...previous, methods: [stripe, { ...cash, handle: '$different' }] } },
+    'invoices/other-wallet': { ...invoice, paymentOptions: { ...previous, methods: [stripe, { ...cash, url: 'https://cash.app/$other' }] } },
+  });
+  const settings = visible(visible(await defaultSettings(db), 'venmo', {
+    url: 'https://venmo.com/u/ExampleBusiness', generateQr: true,
+  }), 'cash-app', { url: 'https://cash.app/$HSS1380', generateQr: true });
+  db.values.set(config, settings);
+  const preview = (await execute(db, admin, { action: 'preview', id: 'older' }, origin)).paymentOptions;
+  assert.equal(db.values.get('invoices/older'), invoice);
+  const actual = await prepareInvoicePaymentOptions(db, 'older', origin);
+  assert.deepEqual(actual, preview);
+  assert.deepEqual(actual.methods[0], stripe);
+  assert.equal(actual.issuedAt, 'original');
+  assert.deepEqual(actual.methods.slice(1).map(method => method.id), ['cash-app', 'venmo']);
+  for (const method of actual.methods.slice(1)) assert.match(method.qr, /^data:image\/png;base64,/);
+  assert.deepEqual(await prepareInvoicePaymentOptions(db, 'older', origin), actual);
+  assert.deepEqual((await prepareInvoicePaymentOptions(db, 'unsnapshotted', origin)).methods.map(m => m.id), ['venmo', 'cash-app']);
+  assert.equal(await prepareInvoicePaymentOptions(db, 'paid', origin), null);
+  for (const id of ['other-wallet', 'handle-mismatch']) {
+    assert.equal((await prepareInvoicePaymentOptions(db, id, origin)).methods[1].qr, undefined);
+  }
+  assert.equal([...db.values.keys()].filter(key => key.startsWith('_invoicePayLinks/')).length, 0);
+});

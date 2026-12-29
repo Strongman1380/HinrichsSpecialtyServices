@@ -1,6 +1,8 @@
 import { useDialog } from "../components/Dialog";
 import { useEffect, useMemo, useState } from "react";
-import { collection, doc, getDoc, getDocFromServer, getDocs, onSnapshot, query, limit } from "firebase/firestore";
+import { doc, getDoc, getDocFromServer } from "firebase/firestore";
+import { Link, useSearchParams } from "react-router-dom";
+import { useRecords } from "../records";
 import { Check, Copy, Edit2, Eye, FileText, Loader2, Mail, Plus, Printer, ShieldOff, Trash2, X } from "lucide-react";
 import { auth, db, isFirebaseConfigured } from "../firebase";
 import { adminRequest, apiUrl } from "../api";
@@ -10,7 +12,7 @@ import { money } from "../payment-utils";
 import { createInvoiceRecord, archiveInvoiceRecord, updateInvoiceRecord } from "../invoice-service";
 import { financialClientId, financialClientOptions, financialRecord } from "../finance-options";
 import Dialog from "../components/Dialog";
-import { invoiceEmailText } from "../../functions/shared/invoice-payment-output.mjs";
+import { invoiceEmailDraft, invoiceEmailText } from "../../functions/shared/invoice-payment-output.mjs";
 import { invoiceDocument, itemAmount } from "../invoice-document";
 import { invoiceTotals } from "../invoice-calculations";
 
@@ -197,29 +199,41 @@ function InvoiceModal({ invoice, number, contacts, onClose, onSaved }) {
   );
 }
 
+const alphabetical = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+const clientName = contact => [contact.firstName, contact.lastName].filter(Boolean).join(" ").trim() || contact.company || contact.email || "Unnamed client";
+
 export default function InvoicesPage() {
-  const [invoices, setInvoices] = useState([]);
-  const [contacts, setContacts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [recordLimit, setRecordLimit] = useState(100);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const clientId = searchParams.get("client") || "";
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState("az");
+  const clients = useRecords("contacts", undefined, { enabled: isFirebaseConfigured });
+  const invoiceRecords = useRecords("invoices", clientId, { enabled: isFirebaseConfigured });
+  const { loading } = invoiceRecords;
+  const invoices = clientId ? invoiceRecords.records.filter(invoice => financialClientId(invoice) === clientId) : invoiceRecords.records;
+  const { records: contacts } = clients;
   const [filter, setFilter] = useState("all");
   const [editing, setEditing] = useState(null);
   const [quickPayment, setQuickPayment] = useState(null);
   const [message, setMessage] = useState("");
   const [preparing, setPreparing] = useState("");
+  const [emailAttachment, setEmailAttachment] = useState(null);
+  const [sharing, setSharing] = useState(false);
+  const [sending, setSending] = useState(false);
   const [preview, setPreview] = useState(null);
+  const [printDocument, setPrintDocument] = useState(null);
   const [outputPending, setOutputPending] = useState("");
   const [deleting, setDeleting] = useState("");
   const [updatingStatus, setUpdatingStatus] = useState("");
 
   useEffect(() => {
-    if (!isFirebaseConfigured) return;
-    getDocs(query(collection(db, "contacts"), limit(recordLimit))).then((snapshot) => setContacts(snapshot.docs.map(financialRecord))).catch(() => setMessage("Clients could not load. Use Load more / retry."));
-    return onSnapshot(query(collection(db, "invoices"), limit(recordLimit)), (snapshot) => { setInvoices(snapshot.docs.map(financialRecord)); setLoading(false); }, () => { setMessage("Invoices could not load. Refresh to retry."); setLoading(false); });
-  }, [recordLimit]);
+    if (!printDocument) return;
+    return () => URL.revokeObjectURL(printDocument.url);
+  }, [printDocument]);
+
 
   async function remove(invoice) {
-    const reason = window.prompt(`${invoice.archivedAt ? "Restore" : "Archive"} invoice ${invoice.invoiceNumber}? Payments and outstanding debt will be preserved.\nReason (optional):`, "");
+    const reason = window.prompt(`${invoice.archivedAt ? "Restore" : "Archive"} invoice ${invoice.invoiceNumber}? Payments and outstanding debt will be preserved.\n\nReason (optional):`, "");
     if (reason === null) return;
     setDeleting(invoice.id);
     setMessage("");
@@ -281,12 +295,12 @@ export default function InvoicesPage() {
 
   async function withPaymentOptions(invoice, action) {
     if (action === "prepare") {
-      if (!invoice.paymentOptions) await adminRequest("/api/invoice-payment-settings", { action, id: invoice.id });
+      await adminRequest("/api/invoice-payment-settings", { action, id: invoice.id });
       const current = await getDocFromServer(doc(db, "invoices", invoice.id));
       if (!current.exists()) throw new Error("Invoice no longer exists.");
       return financialRecord(current);
     }
-    if (invoice.paymentOptions || invoice.archivedAt || invoice.status === "paid") return invoice;
+    if (invoice.archivedAt || invoice.status === "paid") return invoice;
     const { paymentOptions } = await adminRequest("/api/invoice-payment-settings", { action, id: invoice.id });
     return { ...invoice, paymentOptions };
   }
@@ -316,23 +330,11 @@ export default function InvoicesPage() {
 
   function printInvoice(invoice) {
     return withInvoiceOutput(invoice, async () => {
-      const popup = window.open("", "_blank");
-      if (!popup) throw new Error("Allow pop-ups to print or save this invoice as a PDF.");
-      popup.opener = null;
-      popup.document.title = "Preparing invoice";
-      try {
-        const current = await withPaymentOptions(invoice, "prepare");
-        if (popup.closed) return;
-        popup.document.open();
-        popup.document.write(invoiceDocument(current));
-        popup.document.close();
-        const images = [...popup.document.images];
-        await Promise.all(images.map(image => image.decode().catch(() => undefined)));
-        if (!popup.closed) popup.print();
-      } catch (error) {
-        popup.close();
-        throw error;
-      }
+      const current = await withPaymentOptions(invoice, "prepare");
+      const { invoicePdf } = await import("../invoice-pdf");
+      const pdf = await invoicePdf(current);
+      const { filename } = invoiceEmailDraft(current);
+      setPrintDocument({ filename, url: URL.createObjectURL(pdf) });
     });
   }
 
@@ -367,12 +369,13 @@ export default function InvoicesPage() {
       if (current.accountingVersion !== 2 || current.version !== invoice.version || current.clientEmail !== invoice.clientEmail) {
         throw new Error("Invoice changed. Refresh and prepare the email again.");
       }
-      const discounted = Number(current.discount) > 0;
-      const body = discounted ? invoiceEmailText(current) : result.emailText;
-      await navigator.clipboard.writeText(discounted ? invoiceDocument(current) : result.emailHtml);
-      // Preparing a local email is not a sent invoice and does not alter financial state.
-      setMessage("Invoice email HTML copied. Mark the invoice Sent after you send the email.");
-      if (invoice.clientEmail) window.location.href = `mailto:${encodeURIComponent(invoice.clientEmail).replace("%40", "@")}?subject=${encodeURIComponent(result.subject)}&body=${encodeURIComponent(body)}`;
+      const { invoicePdf } = await import("../invoice-pdf");
+      const { filename, subject, text: body } = invoiceEmailDraft(current);
+      const file = new File([await invoicePdf(current)], filename, { type: "application/pdf" });
+      setEmailAttachment({
+        file, subject, body, recipient: current.clientEmail || "", canSend: result.canSend,
+        invoiceId: current.id, version: current.version, requestId: crypto.randomUUID(),
+      });
     } catch (error) {
       setMessage(error.message || "Invoice email could not be prepared.");
     } finally {
@@ -380,10 +383,91 @@ export default function InvoicesPage() {
     }
   }
 
-  const filtered = useMemo(() => invoices.filter((invoice) => filter === "archived" ? invoice.archivedAt : !invoice.archivedAt && (filter === "all" || invoice.status === filter)), [invoices, filter]);
-  const unreconciled = invoices.some(invoice => invoice.accountingVersion !== 2);
+  async function sendInvoiceEmail() {
+    const { file, recipient, invoiceId, version, requestId } = emailAttachment;
+    if (sending || !recipient) return;
+    setSending(true);
+    setMessage("");
+    let submitted = false;
+    try {
+      if (file.size > 2 * 1024 * 1024) throw new Error("This PDF is over 2 MB. Use Share PDF to email it.");
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let binary = "";
+      for (let offset = 0; offset < bytes.length; offset += 8192) {
+        binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
+      }
+      const token = await auth.currentUser?.getIdToken();
+      if (!token) throw new Error("Sign in again before sending the invoice.");
+      submitted = true;
+      const response = await fetch(apiUrl("/api/send-invoice"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ action: "send", invoiceId, version, recipient, requestId, pdf: btoa(binary) }),
+        signal: AbortSignal.timeout(30_000),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (response.status >= 500) throw new Error("Sending was not confirmed. Keep this draft open and use Send again. If you close it, check Resend before opening a new draft.");
+      submitted = false;
+      if (!response.ok || !result.success) throw new Error(result.error || "Invoice could not be sent.");
+      setEmailAttachment(null);
+      setMessage("Invoice email sent to " + recipient + ".");
+    } catch (error) {
+      setMessage(submitted ? "Sending was not confirmed. Keep this draft open and use Send again. If you close it, check Resend before opening a new draft." : error.message);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function shareInvoice() {
+    const { file, subject, body } = emailAttachment;
+    setMessage("");
+    setSharing(true);
+    try {
+      // Use a fresh tap after the asynchronous PDF preparation.
+      await navigator.share({ files: [file], title: subject, text: body });
+    } catch (error) {
+      if (error.name !== "AbortError") setMessage("Sharing failed. Download the PDF and attach it in your mail app.");
+    } finally {
+      setSharing(false);
+    }
+  }
+
+  function downloadInvoiceAttachment() {
+    const { file } = emailAttachment;
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = file.name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
+
+  const direction = sort === "az" ? 1 : -1;
+  const contactsById = useMemo(() => new Map(contacts.map(contact => [contact.id, contact])), [contacts]);
+  const nameForInvoice = invoice => {
+    const contact = contactsById.get(financialClientId(invoice));
+    return contact ? clientName(contact) : invoice.clientName || "No client";
+  };
+  const terms = search.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const matches = (...values) => {
+    const text = values.filter(Boolean).join(" ").toLocaleLowerCase();
+    return terms.every(term => text.includes(term));
+  };
+  const matchingClients = contacts.filter(contact => matches(clientName(contact), contact.company, contact.email))
+    .sort((a, b) => direction * alphabetical.compare(clientName(a), clientName(b)) || a.id.localeCompare(b.id));
+  const filtered = invoices.filter(invoice => (filter === "archived" ? invoice.archivedAt : !invoice.archivedAt && (filter === "all" || invoice.status === filter)) &&
+    (clientId || matches(nameForInvoice(invoice), invoice.clientName, invoice.clientEmail, invoice.invoiceNumber)))
+    .sort((a, b) => direction * alphabetical.compare(nameForInvoice(a), nameForInvoice(b)) || alphabetical.compare(a.invoiceNumber || "", b.invoiceNumber || ""));
+  const unreconciled = invoices.some(invoice => invoice.accountingVersion !== 2 || invoice.reconciliationRequired);
   const summary = invoices.reduce((current, invoice) => ({ outstanding: current.outstanding + Number(invoice.balanceDue ?? invoice.total ?? 0), paid: current.paid + Number(invoice.amountPaid || 0) }), { outstanding: 0, paid: 0 });
   const nextNumber = "";
+
+  function invoiceClient(invoice) {
+    const id = financialClientId(invoice);
+    return id ? <Link className="font-medium text-blue-700 underline" to={"/clients/" + encodeURIComponent(id)}>{nameForInvoice(invoice)}</Link> : nameForInvoice(invoice);
+  }
 
   function actions(invoice, showLabels = false) {
     return <div className="flex flex-wrap justify-end gap-1.5">
@@ -405,17 +489,72 @@ export default function InvoicesPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4"><div><h1 className="text-2xl font-bold text-slate-800">Invoices</h1><p className="mt-1 text-sm text-slate-500">Create manual-payment invoices and track balances from recorded payments.</p></div><button onClick={() => setEditing({})} className="btn-green flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-semibold"><Plus size={16} />New invoice</button></header>
       <p className="text-sm text-slate-600">Totals below cover loaded records. Use the dashboard for reconciled account-wide totals.</p>
-      <button onClick={() => setRecordLimit(n => n + 100)}>Load more / retry invoices and clients</button>
+      <section className="card-dark space-y-3 rounded-xl p-4" aria-label="Find clients and invoices">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="grid min-w-0 flex-1 gap-1">Search clients or invoices
+            <input type="search" className="input-dark min-h-11 rounded-lg px-3" value={search} onChange={event => { setSearch(event.target.value); if (clientId) setSearchParams({}); }} placeholder="Name, company, email, or invoice number" />
+          </label>
+          <label className="grid gap-1">Client order
+            <select className="input-dark min-h-11 rounded-lg px-3" value={sort} onChange={event => setSort(event.target.value)}><option value="az">A–Z</option><option value="za">Z–A</option></select>
+          </label>
+        </div>
+        {clientId && <div className="flex flex-wrap gap-4">
+          <Link className="text-blue-700 underline" to={"/clients/" + encodeURIComponent(clientId)}>Open client profile</Link>
+          <button type="button" className="text-blue-700 underline" onClick={() => { setSearch(""); setSearchParams({}); }}>Show all clients</button>
+        </div>}
+        <details open={Boolean(search.trim())}>
+          <summary className="min-h-11 cursor-pointer py-2 font-semibold">Client profiles</summary>
+          {clients.loading ? <p role="status">Loading client profiles…</p> : clients.error ?
+            <p role="alert">{clients.error} <button onClick={clients.retry}>Retry</button></p> : matchingClients.length ?
+              <ul className="max-h-64 divide-y overflow-y-auto">
+                {matchingClients.map(contact => <li key={contact.id}>
+                  <Link className="flex min-h-11 items-center gap-2 break-all text-blue-700 underline" to={"/clients/" + encodeURIComponent(contact.id)}>
+                    {clientName(contact)}{contact.archivedAt ? " (archived)" : ""}
+                  </Link>
+                  {contact.email && <p className="pb-2 text-sm text-slate-600">{contact.email}</p>}
+                </li>)}
+              </ul> : <p>No matching client profiles in the loaded records.</p>}
+          {clients.hasMore && <button className="min-h-11 text-blue-700 underline" onClick={clients.loadMore}>Load more clients</button>}
+        </details>
+      </section>
       <button onClick={() => setFilter(filter === "archived" ? "all" : "archived")}>{filter === "archived" ? "Show active invoices" : "Show archived invoices"}</button>
       {message && <p className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-700" role="status">{message}</p>}
       <div className="grid gap-4 sm:grid-cols-3"><div className="card-dark rounded-xl p-5"><p className="text-sm text-slate-500">Outstanding</p><p className="mt-2 text-2xl font-bold text-orange-600">{unreconciled ? "Review required" : money(summary.outstanding)}</p></div><div className="card-dark rounded-xl p-5"><p className="text-sm text-slate-500">Payments applied</p><p className="mt-2 text-2xl font-bold text-emerald-600">{unreconciled ? "Review required" : money(summary.paid)}</p></div><div className="card-dark rounded-xl p-5"><p className="text-sm text-slate-500">Invoices</p><p className="mt-2 text-2xl font-bold text-slate-800">{invoices.length}</p></div></div>
       <div className="flex flex-wrap gap-2">{[["all", "All"], ...STATUSES].map(([value, label]) => <button key={value} onClick={() => setFilter(value)} className={`min-h-11 rounded-lg border px-4 text-sm font-medium ${filter === value ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"}`}>{label}</button>)}</div>
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-        {loading ? <div className="grid min-h-64 place-items-center"><Loader2 className="animate-spin text-blue-500" /></div> : filtered.length === 0 ? <div className="grid min-h-64 place-items-center gap-2 text-center"><FileText size={40} className="text-slate-200" /><p className="text-sm text-slate-500">No invoices match this filter.</p></div> : <>
-          <div className="grid gap-3 p-3 md:hidden">{filtered.map((invoice) => <article key={invoice.id} className="rounded-xl border border-slate-200 p-4 shadow-sm"><div className="flex items-start justify-between gap-3"><div><p className="font-bold text-slate-800">{invoice.invoiceNumber}</p><p className="text-sm text-slate-500">{invoice.clientName || "No client"}</p></div><p className="text-right text-sm font-bold text-orange-600">{money(invoice.balanceDue ?? invoice.total)}<span className="block text-xs font-normal text-slate-400">balance</span></p></div><div className="my-4 grid grid-cols-2 gap-3 text-sm"><div><p className="text-xs text-slate-400">Due</p><p className="text-slate-700">{invoice.dueDate || "Not set"}</p></div><div><label className="text-xs text-slate-400" htmlFor={`mobile-status-${invoice.id}`}>Status</label><select id={`mobile-status-${invoice.id}`} className="input-dark mt-1 min-h-11 w-full rounded-lg px-2 text-xs" value={invoice.status || "draft"} disabled={updatingStatus === invoice.id} onChange={(event) => changeStatus(invoice, event.target.value)}>{STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div></div>{actions(invoice, true)}</article>)}</div>
-          <div className="hidden overflow-x-auto md:block"><table className="w-full min-w-[980px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">Invoice</th><th className="px-4 py-3">Client</th><th className="px-4 py-3">Due</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Total</th><th className="px-4 py-3 text-right">Balance</th><th className="px-4 py-3 text-right">Manage</th></tr></thead><tbody>{filtered.map((invoice) => <tr key={invoice.id} className="border-t border-slate-100"><td className="px-4 py-3 font-semibold text-slate-700">{invoice.invoiceNumber}</td><td className="px-4 py-3 text-slate-700">{invoice.clientName}</td><td className="px-4 py-3 text-slate-500">{invoice.dueDate}</td><td className="px-4 py-3"><select aria-label={`Status for ${invoice.invoiceNumber}`} className="input-dark min-h-11 rounded-lg px-2 text-xs" value={invoice.status || "draft"} disabled={updatingStatus === invoice.id} onChange={(event) => changeStatus(invoice, event.target.value)}>{STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td><td className="px-4 py-3 text-right font-semibold text-slate-700">{money(invoice.total)}</td><td className="px-4 py-3 text-right font-bold text-orange-600">{money(invoice.balanceDue ?? invoice.total)}</td><td className="px-4 py-3">{actions(invoice, true)}</td></tr>)}</tbody></table></div>
+        {invoiceRecords.error ? <p className="p-4" role="alert">{invoiceRecords.error} <button onClick={invoiceRecords.retry}>Retry invoices</button></p> : loading ? <div className="grid min-h-64 place-items-center"><Loader2 className="animate-spin text-blue-500" /></div> : filtered.length === 0 ? <div className="grid min-h-64 place-items-center gap-2 text-center"><FileText size={40} className="text-slate-200" /><p className="text-sm text-slate-500">No invoices match this filter.</p></div> : <>
+          <div className="grid gap-3 p-3 md:hidden">{filtered.map((invoice) => <article key={invoice.id} className="rounded-xl border border-slate-200 p-4 shadow-sm"><div className="flex items-start justify-between gap-3"><div><p className="font-bold text-slate-800">{invoice.invoiceNumber}</p><p className="text-sm text-slate-500">{invoiceClient(invoice)}</p></div><p className="text-right text-sm font-bold text-orange-600">{money(invoice.balanceDue ?? invoice.total)}<span className="block text-xs font-normal text-slate-400">balance</span></p></div><div className="my-4 grid grid-cols-2 gap-3 text-sm"><div><p className="text-xs text-slate-400">Due</p><p className="text-slate-700">{invoice.dueDate || "Not set"}</p></div><div><label className="text-xs text-slate-400" htmlFor={`mobile-status-${invoice.id}`}>Status</label><select id={`mobile-status-${invoice.id}`} className="input-dark mt-1 min-h-11 w-full rounded-lg px-2 text-xs" value={invoice.status || "draft"} disabled={updatingStatus === invoice.id} onChange={(event) => changeStatus(invoice, event.target.value)}>{STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div></div>{actions(invoice, true)}</article>)}</div>
+          <div className="hidden overflow-x-auto md:block"><table className="w-full min-w-[980px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">Invoice</th><th className="px-4 py-3">Client</th><th className="px-4 py-3">Due</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Total</th><th className="px-4 py-3 text-right">Balance</th><th className="px-4 py-3 text-right">Manage</th></tr></thead><tbody>{filtered.map((invoice) => <tr key={invoice.id} className="border-t border-slate-100"><td className="px-4 py-3 font-semibold text-slate-700">{invoice.invoiceNumber}</td><td className="px-4 py-3 text-slate-700">{invoiceClient(invoice)}</td><td className="px-4 py-3 text-slate-500">{invoice.dueDate}</td><td className="px-4 py-3"><select aria-label={`Status for ${invoice.invoiceNumber}`} className="input-dark min-h-11 rounded-lg px-2 text-xs" value={invoice.status || "draft"} disabled={updatingStatus === invoice.id} onChange={(event) => changeStatus(invoice, event.target.value)}>{STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td><td className="px-4 py-3 text-right font-semibold text-slate-700">{money(invoice.total)}</td><td className="px-4 py-3 text-right font-bold text-orange-600">{money(invoice.balanceDue ?? invoice.total)}</td><td className="px-4 py-3">{actions(invoice, true)}</td></tr>)}</tbody></table></div>
         </>}
       </section>
+      {invoiceRecords.hasMore && <button className="min-h-11 text-blue-700 underline" onClick={invoiceRecords.loadMore}>Load more invoices</button>}
+      {printDocument && <Dialog title="Print invoice PDF" onClose={() => setPrintDocument(null)}>
+        <div className="mt-4 space-y-3">
+          <p>Open the PDF, then use your browser’s print or share menu.</p>
+          <div className="flex flex-wrap gap-4">
+            <a className="inline-flex min-h-11 items-center underline" href={printDocument.url} target="_blank" rel="noopener">Open PDF</a>
+            <a className="inline-flex min-h-11 items-center underline" href={printDocument.url} download={printDocument.filename}>Download PDF</a>
+          </div>
+        </div>
+      </Dialog>}
+      {emailAttachment && <Dialog title="Email invoice PDF" onClose={() => { if (!sending) setEmailAttachment(null); }}>
+        <div className="mt-4 space-y-3">
+          {emailAttachment.recipient && <p>Recipient: {emailAttachment.recipient}</p>}
+          <p>Attachment: {emailAttachment.file.name}</p>
+          <p>Subject: {emailAttachment.subject}</p>
+          <p className="whitespace-pre-line">{emailAttachment.body}</p>
+          {emailAttachment.canSend && emailAttachment.recipient && <button type="button" disabled={sending} onClick={sendInvoiceEmail}>{sending ? "Sending…" : "Send invoice email"}</button>}
+          {navigator.share && navigator.canShare?.({ files: [emailAttachment.file] }) &&
+            <><p>Choose Mail or Gmail, then enter the recipient and confirm the PDF is attached.</p>
+            <button type="button" disabled={sharing || sending} onClick={shareInvoice}>Share PDF</button></>}
+          <p>For a prefilled draft, download the PDF, open the draft, and attach the downloaded file.</p>
+          <div className="flex flex-wrap items-center gap-4">
+            <button type="button" onClick={downloadInvoiceAttachment}>Download PDF</button>
+            <a className="underline" href={"mailto:" + encodeURIComponent(emailAttachment.recipient).replace("%40", "@") + "?subject=" + encodeURIComponent(emailAttachment.subject) + "&body=" + encodeURIComponent(emailAttachment.body)}>Open email draft</a>
+          </div>
+          {message && <p role="status">{message}</p>}
+        </div>
+      </Dialog>}
       {preview && <Dialog title={preview.title} onClose={() => setPreview(null)}>
         <iframe title={preview.title} srcDoc={preview.html} sandbox="" className="mt-4 h-[65vh] w-full rounded-lg border border-slate-200 bg-white" />
       </Dialog>}

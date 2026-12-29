@@ -4,6 +4,7 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 import { saveRecord, archiveRecord, useRecords, localDate, billingPeriod, useChicagoDate, describeActivity, activityTime } from '../records';
 import { money } from '../payment-utils';
+import { financialClientId } from '../finance-options';
 
 function RecordsSection({ title, state, children }) {
   return <section className="workspace-section min-w-0" aria-label={title}><h2>{title}</h2>{state.loading ? <p role="status">Loading…</p> : state.error ? <p role="alert">{state.error} <button onClick={state.retry}>Retry</button></p> : children}{!state.loading && !state.error && state.hasMore && <button onClick={state.loadMore}>Load more {title.toLowerCase()}</button>}</section>;
@@ -38,9 +39,10 @@ function Workspace({ contactId }) {
   if (clientError) return <p role="alert">{clientError} <button onClick={() => setRetry(n => n + 1)}>Retry client</button></p>;
   if (!client) return <p role="status">Loading client…</p>;
   return <div className="client-workspace min-w-0 [overflow-wrap:anywhere] space-y-6">
-    <header><Link to="/crm">← Clients</Link><h1 className="text-2xl font-bold">{client.firstName} {client.lastName}{client.archivedAt ? ' · archived' : ''}</h1><p>{client.company} · {client.email} · {client.phone}</p><p>{client.notes}</p></header>
+    <header><Link to="/crm">← Clients</Link><h1 className="text-2xl font-bold">{[client.firstName, client.lastName].filter(Boolean).join(' ').trim() || client.company || client.email || 'Client'}{client.archivedAt ? ' · archived' : ''}</h1><p>{client.company} · {client.email} · {client.phone}</p><p>{client.notes}</p></header>
     {notice && <p role="status" className="workspace-notice">{notice}</p>}
-    <section className="workspace-section"><h2>Monthly service capacity</h2><p>$150/month · 300 included minutes · billing anniversary · America/Chicago</p>
+    <ClientBilling contactId={contactId} invoices={invoices} payments={payments} />
+<section className="workspace-section"><h2>Monthly service capacity</h2><p>$150/month · 300 included minutes · billing anniversary · America/Chicago</p>
       {planLoading && <p role="status">Loading service capacity…</p>}
       {planError && <p role="alert">{planError} <button onClick={() => setRetry(n => n + 1)}>Retry service plan</button></p>}
       <form onSubmit={e => { e.preventDefault(); perform(() => saveRecord('servicePlans', { contactId, startDate }, plan)); }}><label>Original service start date<input type="date" required disabled={planLoading || Boolean(planError)} value={startDate} onChange={e => setStartDate(e.target.value)} /></label><button disabled={busy || planLoading || Boolean(planError) || Boolean(client.archivedAt)}>Save anniversary</button></form>
@@ -67,11 +69,48 @@ function Workspace({ contactId }) {
       {visible(times.records).map(t => <article key={t.id}><div><strong>{t.scope}</strong><p>{t.workDate} · {t.minutes} min · {t.billing}</p></div><button onClick={() => setTime(t)}>Edit</button><button disabled={busy} onClick={() => perform(() => archiveRecord('timeEntries', t))}>{t.archivedAt ? 'Restore' : 'Archive'}</button></article>)}
     </RecordsSection>
     <RecordsSection title="Notes" state={notes}><form onSubmit={e => { e.preventDefault(); perform(async () => { await saveRecord('notes', { ...note, contactId }, note.id ? note : null); setNote({ content: '', type: 'note' }); }); }}><label>Note<textarea required value={note.content} onChange={e => setNote({ ...note, content: e.target.value })} /></label><button disabled={busy}>{note.id ? 'Update note' : 'Add note'}</button></form>{visible(notes.records).map(n => <article key={n.id}><p>{n.content}</p><button onClick={() => setNote(n)}>Edit</button><button disabled={busy} onClick={() => perform(() => archiveRecord('notes', n, contactId))}>{n.archivedAt ? 'Restore' : 'Archive'}</button></article>)}</RecordsSection>
-    <RecordsSection title="Invoices" state={invoices}><Link to="/invoices">Manage invoices</Link>{invoices.records.map(i => <article key={i.id}><strong>{i.invoiceNumber}{i.archivedAt ? ' · archived' : ''}</strong><span>{money(i.balanceDue ?? i.total)} due · {money(i.creditAmount)} credit</span></article>)}</RecordsSection>
-    <RecordsSection title="Payments" state={payments}><Link to="/payments">Manage payments</Link>{payments.records.map(p => <article key={p.id}><span>{p.paymentDate} · {p.method} · {p.status}{p.archivedAt ? ' · archived' : ''}</span><strong>{money(p.amount)}</strong></article>)}</RecordsSection>
     <RecordsSection title="Activity" state={activity}>{!activity.records.length && <p>No activity recorded.</p>}{activity.records.map(event => {
       const item = describeActivity(event);
       return <article key={event.id}><div className="w-full min-w-0"><strong>{item.action} {item.entity.toLowerCase()}: {item.identity}</strong><p>Record: {event.entityId || 'Unknown'} · By {item.actor}{item.actorId && item.actorId !== item.actor ? ` (${item.actorId})` : ''}</p><p><time>{activityTime(event.createdAt)}</time> · America/Chicago</p>{item.reason && <p>Correction reason: {item.reason}</p>}{item.changes.length > 0 && <details><summary className="min-h-11 cursor-pointer py-2">Before and after ({item.changes.length} changed fields)</summary><dl className="space-y-3">{item.changes.map(change => <div key={change.field}><dt className="font-semibold">{change.field}</dt><dd>Before: {change.before}</dd><dd>After: {change.after}</dd></div>)}</dl></details>}</div></article>;
     })}</RecordsSection>
   </div>;
+}
+
+function ClientBilling({ contactId, invoices, payments }) {
+  const invoiceRows = invoices.records.filter(invoice => financialClientId(invoice) === contactId);
+  const paymentRows = payments.records.filter(payment => financialClientId(payment) === contactId);
+  const balanceKnown = invoice => invoice.accountingVersion === 2 && !invoice.reconciliationRequired &&
+    Number.isFinite(invoice.balanceDue) && Number.isFinite(invoice.amountPaid) && Number.isFinite(invoice.creditAmount ?? 0);
+  const invoiceTotal = amount => money(invoiceRows.reduce((cents, invoice) => cents + Math.round(amount(invoice) * 100), 0) / 100);
+  const received = paymentRows.filter(payment => payment.status === "received");
+  const paymentTotal = money(received.reduce((cents, payment) => cents + Math.round(payment.amount * 100), 0) / 100);
+  const invoiceStatus = invoices.loading ? "Loading…" : invoices.error ? "Unavailable" : invoices.fromCache ? "Waiting for connection" : invoices.hasMore ? "Load all invoices" :
+    invoiceRows.every(balanceKnown) ? null : "Review required";
+  const paymentStatus = payments.loading ? "Loading…" : payments.error ? "Unavailable" : payments.fromCache ? "Waiting for connection" : payments.hasMore ? "Load all payments" :
+    received.every(payment => Number.isFinite(payment.amount)) ? null : "Review required";
+
+  return <>
+    <section className="workspace-section" aria-label="Client billing summary">
+      <h2>Billing summary</h2>
+      <dl className="grid gap-4 sm:grid-cols-3">
+        <div><dt>Payments received</dt><dd className="text-xl font-bold">{paymentStatus || paymentTotal}</dd></div>
+        <div><dt>Applied to invoices</dt><dd className="text-xl font-bold">{invoiceStatus || invoiceTotal(invoice => invoice.amountPaid - (invoice.creditAmount ?? 0))}</dd></div>
+        <div><dt>Outstanding balance</dt><dd className="text-xl font-bold">{invoiceStatus || invoiceTotal(invoice => invoice.balanceDue)}</dd></div>
+      </dl>
+      <p className="mt-3 text-sm">Archived records are included. Pending and reversed payments are excluded from payments received.</p>
+    </section>
+    <RecordsSection title="Invoices" state={invoices}>
+      <Link className="font-semibold text-blue-700 underline" to={"/invoices?client=" + encodeURIComponent(contactId)}>Manage this client’s invoices</Link>
+      {!invoiceRows.length && <p>No invoices are linked to this client.</p>}
+      {invoiceRows.map(invoice => <article key={invoice.id}>
+        <div><strong>{invoice.invoiceNumber}{invoice.archivedAt ? " · archived" : ""}</strong><p>{invoice.status} · {invoice.dueDate || "No due date"}</p></div>
+        <span>{balanceKnown(invoice) ? money(invoice.amountPaid) + " paid · " + money(invoice.balanceDue) + " due" : "Balance needs review"}</span>
+        {balanceKnown(invoice) && Number(invoice.creditAmount) > 0 && <span>{money(invoice.creditAmount)} credit</span>}
+      </article>)}
+    </RecordsSection>
+    <RecordsSection title="Payments" state={payments}>
+      {!paymentRows.length && <p>No payments are linked to this client.</p>}
+      {paymentRows.map(payment => <article key={payment.id}><span>{payment.paymentDate} · {payment.method} · {payment.status}{payment.archivedAt ? " · archived" : ""}</span><strong>{money(payment.amount)}</strong></article>)}
+    </RecordsSection>
+  </>;
 }

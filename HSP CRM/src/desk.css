@@ -1,0 +1,159 @@
+/* One light source above the desk. The seam follows each cut edge. */
+.desk {
+  --grain: url('./assets/grain.svg');
+  --ink: var(--crm-ink);
+  --paper: var(--crm-surface);
+  --selected: var(--crm-accent);
+  --edge: inset 0 2px 2px #ffffff96, inset 0 -3px 4px #0a1f3a36, 0 3px 4px #132e5438;
+  --metal: repeating-linear-gradient(#fff2 0 1px, transparent 1px 3px), linear-gradient(#ffffff,#d6e1ee);
+  background: var(--grain), #f8fafc;
+  background-blend-mode: soft-light;
+}
+.desk .ledger, .hide-panel, .ledger nav a[aria-current="page"] {
+  position: relative;
+  isolation: isolate;
+  background: var(--grain), var(--hide,linear-gradient(180deg,#132e54,#0a1f3a));
+  background-blend-mode: overlay;
+  box-shadow: var(--edge);
+  color: var(--paper);
+  border: 1px solid #132e5459;
+  border-radius: 14px;
+}
+.desk aside.ledger { margin: 12px 0 12px 10px; padding: 7px; }
+.desk .ledger.fixed { --hide: linear-gradient(135deg,#132e54,#0a1f3a); position: fixed; border-radius: 0; }
+.ledger::before, .hide-panel::before, .ledger nav a[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px dashed #ffffff85;
+  border-radius: 9px;
+  filter: drop-shadow(0 1px 0 #0a1f3a99);
+  pointer-events: none;
+}
+.ledger nav a, .ledger button, .ledger a { color: #dce7f5; min-height: 44px; }
+.ledger nav a[aria-current="page"] { --hide: #ffffff26; border-color: #ffffff33; border-radius: 8px; }
+.ledger nav a[aria-current="page"]::before { inset: 3px; border-radius: 5px; }
+.ledger :is(a,button):hover { background-color: #ffffff20; color: white; }
+.ledger :is(a,button):active { box-shadow: inset 0 2px 4px #0a1f3a; }
+.desk main:has(.planner) { padding: 16px 20px 10px; }
+.planner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100%;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.planner header, .desk-tools, .desk-totals, .lane-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.planner h1 { font-size: 24px; line-height: 1.2; font-weight: 750; letter-spacing: -.035em; }
+.planner header p, .planner footer { color: #475569; font-size: 13px; }
+.planner button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 6px 12px;
+  background: var(--metal);
+  border: 1px solid #94a3b8;
+  border-radius: 7px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: inset 0 1px white, 0 2px 2px #132e5430;
+}
+.planner header button, .hide-panel section button { color: #164774; }
+.planner button:hover { filter: brightness(1.06); }
+.planner button:active, .desk-tools button[aria-pressed=true] {
+  background: var(--grain), var(--selected);
+  background-blend-mode: overlay;
+  color: white;
+  box-shadow: inset 0 2px 4px #132e5480;
+}
+.desk-tools [role=group] { display: flex; }
+.desk-tools button:first-child { border-radius: 7px 0 0 7px; }
+.desk-tools button:last-child { border-radius: 0 7px 7px 0; }
+.desk-totals { gap: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.desk-totals a { padding: 5px 14px; min-height: 44px; display: grid; align-content: center; }
+.desk-totals a + a { border-left: 1px solid var(--crm-border); }
+.desk-totals a:hover { text-decoration: underline; }
+.desk-totals strong { font-size: 16px; }
+.queue-board, .queue-list { display: grid; gap: 14px; grid-template-columns: minmax(0,1fr); }
+.queue-board { flex: 1; grid-template-columns: repeat(4,minmax(0,1fr)); }
+.hide-panel { --hide: #dae6f4; color: var(--ink); padding: 10px 16px 22px; }
+.hide-panel:nth-child(2) { --hide: #e1ebf6; }
+.hide-panel:nth-child(3) { --hide: #e8eff7; }
+.hide-panel:nth-child(4) { --hide: #edf3fa; }
+.hide-panel[data-dragging=true] { opacity: .65; }
+.hide-panel[data-target=true] { outline: 3px solid var(--ink); outline-offset: 2px; }
+.lane-title { flex-wrap: nowrap; margin-right: -6px; }
+.lane-title h2 { font-size: 16px; font-weight: 700; letter-spacing: -.02em; }
+.planner .lane-title button {
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  color: inherit;
+  cursor: grab;
+  min-width: 44px;
+}
+.planner .lane-title button:hover { background: #132e5420; }
+.planner .lane-title button:active { cursor: grabbing; }
+.hide-panel section { display: grid; gap: 10px; margin-top: 6px; }
+.hide-panel section + section { margin-top: 22px; }
+.hide-panel h3 { font-weight: 600; }
+.hide-panel :is(h3,section p) {
+  background: #ffffff70;
+  padding: 6px 9px;
+  border-radius: 4px;
+}
+.hide-panel::before { border-color: #7994b4; filter: drop-shadow(0 1px 0 white); }
+.desk-note {
+  display: grid;
+  gap: 6px;
+  background: var(--grain),var(--paper);
+  background-blend-mode: soft-light;
+  color: var(--ink);
+  padding: 13px;
+  border-radius: 4px;
+  box-shadow: inset 0 1px white, 0 1px #b9cadc, 0 3px 4px #132e5433;
+}
+.desk-note span { font-size: 13px; color: #475569; }
+.desk-note:hover { background-color: white; box-shadow: 0 4px 7px #132e5444; }
+.desk-note:active { box-shadow: inset 0 2px 3px #132e5426; }
+.desk :is(.ledger,.planner) :focus-visible { outline: 3px solid white; outline-offset: 1px; box-shadow: 0 0 0 6px #132e54; }
+@media (prefers-reduced-motion:no-preference) {
+  .desk-note, .planner button { transition: transform .12s, box-shadow .12s; }
+  .desk-note:hover { transform: translateY(-2px); }
+  .desk-note:active, .planner button:active { transform: translateY(1px); }
+}
+@media(max-width:1180px) {
+  .queue-board { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .desk-totals a:first-child { padding-left: 0; }
+}
+@media(max-width:767px) {
+  .desk main:has(.planner) { scroll-padding-top: 78px; padding: 82px 12px 16px; }
+  .desk aside.ledger { margin: 0; }
+  .ledger button[aria-label="Close navigation"] { right: 4px; }
+}
+@media(max-width:540px) {
+  .queue-board { grid-template-columns: minmax(0,1fr); }
+  .desk-totals { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .desk-totals a { padding: 0 8px; height: 100%; align-content: space-between; }
+  .desk-totals strong { font-size: 14px; }
+  .planner header { align-items: start; }
+  .planner h1 { font-size: 21px; }
+}
+.queue-list .hide-panel { padding-block: 10px 16px; }
+.queue-list .desk-note { display: flex; flex-wrap: wrap; justify-content: space-between; }
+.queue-list section { gap: 5px; }
+@media (prefers-reduced-motion:reduce) {
+  .ledger nav a { transition: none; }
+}
