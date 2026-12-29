@@ -1,29 +1,30 @@
 import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 
-const projects = [
-  ['General Exteriors', 'https://general-exteriors-lincoln.web.app/'],
-  ['Renewed Horizon', 'https://renewed-horizon.web.app/'],
-  ['AB Lawn Pros', 'https://ab-lawn-pros.web.app/'],
-  ['Privacy Fence Construction', 'https://privacy-fence-construction.web.app/'],
-  ['Lemke-Michels Psychotherapy', 'https://yorktherapists.web.app/'],
-  ['Coaching With Michelle', 'https://coaching-with-michelle.web.app/'],
-];
+const projects = JSON.parse(readFileSync(new URL('../../content/portfolio.json', import.meta.url), 'utf8'));
 
 test('portfolio shows only the curated websites with loaded images and safe destinations', async ({ page }) => {
   await page.goto('/portfolio.html');
   await expect(page).toHaveTitle('Website Portfolio | Hinrichs Specialty Services and Technology');
   const cards = page.locator('.portfolio-project');
   await expect(cards).toHaveCount(projects.length);
-  for (const [index, [name, url]] of projects.entries()) {
+  for (const [index, { id, name, description, url, screenshot }] of projects.entries()) {
     const card = cards.nth(index);
     await card.scrollIntoViewIfNeeded();
-    await expect(card.getByRole('heading', { level: 2 })).toHaveText(name);
-    for (const link of await card.getByRole('link').all()) {
+    const heading = card.getByRole('heading', { level: 2 });
+    await expect(heading).toHaveText(name);
+    await expect(heading).toHaveAttribute('id', 'project-' + id);
+    await expect(card.locator('.portfolio-project-details > p').last()).toHaveText(description);
+    const links = card.getByRole('link');
+    await expect(links).toHaveCount(url ? (screenshot ? 2 : 1) : 0);
+    for (const link of await links.all()) {
       await expect(link).toHaveAttribute('href', url);
       await expect(link).toHaveAttribute('target', '_blank');
       await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     }
-    await expect.poll(() => card.locator('img').evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+    const image = card.getByRole('img');
+    await expect(image).toHaveCount(screenshot ? 1 : 0);
+    if (screenshot) await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
   }
   await expect(page.locator('main')).not.toContainText(/DB Enterprises|Wallflour|Florez|We Are Recovery|Weber Behavioral|CWM CRM/);
   await expect(page.locator('main iframe')).toHaveCount(0);

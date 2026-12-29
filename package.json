@@ -4,6 +4,8 @@
   "description": "Hinrichs Specialty Services and Technology — Nebraska-based technology consulting.",
   "type": "module",
   "scripts": {
+    "portfolio:refresh": "node scripts/refresh-portfolio.mjs",
+    "prebuild": "node scripts/refresh-portfolio.mjs --check",
     "dev": "vite",
     "build": "vite build",
     "build:hostinger": "npm run build && npm --prefix \"HSP CRM\" run build:hostinger",
